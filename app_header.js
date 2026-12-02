@@ -21,7 +21,9 @@
             icon: "☰",
             label: "Menú",
             action() {
-                window.location.href = "menu_prog.html";
+                window.location.href = /\/Resp\//i.test(window.location.pathname)
+                    ? "../menu_prog.html"
+                    : "menu_prog.html";
             }
         }
     ];
@@ -76,7 +78,7 @@
 
     function mountInstitutionalElements() {
         mountHeaderAccesses();
-        mountAgencyContact();
+        if (document.body.dataset.aeehHeaderOnly !== "true") mountAgencyContact();
     }
 
     if (document.readyState === "loading") {

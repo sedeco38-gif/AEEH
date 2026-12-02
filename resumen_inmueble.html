@@ -214,6 +214,47 @@
             padding-bottom: 10px;
         }
 
+        .inmueble-fachada,
+        .inmueble-fachada-placeholder {
+            width: 100%;
+            margin: 0 0 20px;
+            overflow: hidden;
+            border: 1px solid #dedede;
+            border-radius: 10px;
+            background: #f2f2f2;
+        }
+
+        .inmueble-fachada img,
+        .inmueble-fachada-placeholder {
+            display: flex;
+            width: 100%;
+            height: clamp(180px, 30vw, 360px);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .inmueble-fachada img {
+            object-fit: contain;
+        }
+
+        .inmueble-fachada figcaption {
+            padding: 10px 12px;
+            background: #fff;
+            color: #555;
+            font-size: 13px;
+        }
+
+        .inmueble-fachada[hidden],
+        .inmueble-fachada-placeholder[hidden] {
+            display: none;
+        }
+
+        .inmueble-fachada-placeholder {
+            padding: 16px;
+            color: #666;
+            text-align: center;
+        }
+
         .grid {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
@@ -373,6 +414,23 @@
             color: #701F2F;
         }
 
+        .kpi-estado {
+            grid-column: 1 / -1;
+            color: #555;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+        }
+
+        @media(max-width:600px) {
+            .kpis {
+                grid-template-columns: 1fr;
+            }
+
+            .kpi span {
+                font-size: 20px;
+            }
+        }
+
         @media(max-width:1100px) {
 
             .dashboard {
@@ -412,6 +470,7 @@
     <link rel="stylesheet" href="app.css">
     <script src="app_state.js" defer></script>
     <script src="app_header.js" defer></script>
+    <script src="consumo_anual.js" defer></script>
 </head>
 
 <body>
@@ -517,6 +576,14 @@
 
                         <h3>Información General del Inmueble</h3>
 
+                        <div id="resumenFachadaSinFoto" class="inmueble-fachada-placeholder">
+                            No se ha registrado una fotografía de fachada.
+                        </div>
+                        <figure id="resumenFachada" class="inmueble-fachada" hidden>
+                            <img id="imagenResumenFachada" alt="Fachada principal del inmueble, imagen representativa">
+                            <figcaption>Imagen representativa del inmueble</figcaption>
+                        </figure>
+
                         <div class="grid">
 
                             <div class="campo">
@@ -551,8 +618,18 @@
                     <div class="kpis">
 
                         <div class="kpi">
-                            <h4>Suma de consumos capturados</h4>
+                            <h4>Consumo anual validado</h4>
                             <span id="resumenConsumo">Sin información capturada</span>
+                        </div>
+
+                        <div class="kpi">
+                            <h4>Consumo por superficie</h4>
+                            <span id="resumenConsumoM2">No disponible</span>
+                        </div>
+
+                        <div class="kpi">
+                            <h4>Consumo por trabajador</h4>
+                            <span id="resumenConsumoTrabajador">No disponible</span>
                         </div>
 
                         <div class="kpi">
@@ -571,6 +648,7 @@
                         </div>
 
                     </div>
+                    <p id="resumenEstadoConsumoAnual" class="kpi-estado" role="status" aria-live="polite"></p>
 
                     <div class="card">
 
@@ -608,19 +686,19 @@
 
                         <div class="acciones">
 
-                            <button class="btn btn-guardar" onclick="window.location.href='linea_base.html'">
+                            <button class="btn btn-accion-secundaria" onclick="window.location.href='linea_base.html'">
                                 Línea Base
                             </button>
 
-                            <button class="btn btn-guardar" onclick="window.location.href='plan_trabajo.html'">
+                            <button class="btn btn-accion-secundaria" onclick="window.location.href='plan_trabajo.html'">
                                 Plan Anual
                             </button>
 
-                            <button class="btn btn-guardar" onclick="window.location.href='seguimiento.html'">
+                            <button class="btn btn-accion-secundaria" onclick="window.location.href='seguimiento.html'">
                                 Seguimiento
                             </button>
 
-                            <button class="btn btn-continuar" onclick="descargarExpediente()">
+                            <button class="btn btn-descarga" onclick="descargarExpediente()">
                                 Descargar Expediente
                             </button>
 
@@ -687,7 +765,13 @@
             if (!window.AEEHState) return null;
             const datosGenerales = window.AEEHState.getModuleFields("datos_generales.html");
             const servicios = window.AEEHState.getModuleFields("servicios_electricos.html");
+            const datosTecnicos = window.AEEHState.getModuleFields("informacion_tecnica.html", camposTecnicosAntiguos);
             const generacion = window.AEEHState.getModuleFields("sistema_generacion.html", camposGeneracionAntiguos);
+            const consumoAnual = window.AEEHAnnualEnergy.calcularDesdeCampos({
+                servicios,
+                superficieConstruida: datosGenerales.superficieConstruida,
+                numeroTrabajadores: datosTecnicos.numeroTrabajadores
+            });
             const registros = [];
             const cantidadServicios = Math.max(0, parseInt(servicios.cantidadMedidores, 10) || 0);
 
@@ -701,7 +785,6 @@
                 }
             }
 
-            const consumos = registros.filter(registro => registro.consumo !== null);
             const importes = registros.filter(registro => registro.importe !== null);
             const demandas = Array.from({ length: cantidadServicios }, (_, indice) =>
                 valorNumerico(servicios[`demandaMaxima_${indice + 1}`]))
@@ -723,11 +806,10 @@
 
             return {
                 datosGenerales,
+                consumoAnual,
                 cantidadServicios,
                 registros,
-                consumos,
                 importes,
-                sumaConsumo: consumos.reduce((total, registro) => total + registro.consumo, 0),
                 sumaImportes: importes.reduce((total, registro) => total + registro.importe, 0),
                 demandaMaxima: demandas.length ? Math.max(...demandas) : null,
                 capacidad
@@ -738,9 +820,32 @@
             return new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(valor);
         }
 
+        function actualizarFotoFachada() {
+            const registro = window.AEEHState?.getModuleData("geolocalizacion.html", "fachadaPrincipal");
+            const id = registro?.representativePhotoId;
+            const fotografia = id ? registro?.photos?.[id] : null;
+            const imagen = document.getElementById("imagenResumenFachada");
+            const figura = document.getElementById("resumenFachada");
+            const sinFoto = document.getElementById("resumenFachadaSinFoto");
+
+            if (!fotografia || fotografia.id !== id ||
+                typeof fotografia.dataUrl !== "string" ||
+                !fotografia.dataUrl.startsWith("data:image/jpeg;base64,")) {
+                imagen.removeAttribute("src");
+                figura.hidden = true;
+                sinFoto.hidden = false;
+                return;
+            }
+
+            imagen.src = fotografia.dataUrl;
+            figura.hidden = false;
+            sinFoto.hidden = true;
+        }
+
         function actualizarResumenInmueble() {
             const resumen = proyectarResumen();
             if (!resumen) return;
+            actualizarFotoFachada();
             const sinDato = "Sin información capturada";
             const ponerValor = (id, valor) => {
                 const campo = document.getElementById(id);
@@ -756,9 +861,24 @@
             ponerValor("resumenEdificios", resumen.datosGenerales.numeroEdificios);
             ponerValor("resumenDireccion", resumen.datosGenerales.direccionDependencia);
             ponerValor("resumenCodigoPostal", resumen.datosGenerales.codigoPostal);
-            ponerTexto("resumenConsumo", resumen.consumos.length
-                ? `${formatearNumero(resumen.sumaConsumo)} kWh (suma capturada; periodo sin identificar)`
-                : sinDato);
+            ponerTexto("resumenConsumo", resumen.consumoAnual.disponible
+                ? `${formatearNumero(resumen.consumoAnual.consumoAnual)} kWh/año`
+                : "No disponible");
+            ponerTexto("resumenConsumoM2", resumen.consumoAnual.porMetroCuadrado === null
+                ? "No disponible"
+                : `${formatearNumero(resumen.consumoAnual.porMetroCuadrado)} kWh/m²·año`);
+            ponerTexto("resumenConsumoTrabajador", resumen.consumoAnual.porTrabajador === null
+                ? "No disponible"
+                : `${formatearNumero(resumen.consumoAnual.porTrabajador)} kWh/persona·año`);
+            ponerTexto("resumenEstadoConsumoAnual", [
+                resumen.consumoAnual.razon,
+                resumen.consumoAnual.disponible && resumen.consumoAnual.porMetroCuadrado === null
+                    ? resumen.consumoAnual.razonMetroCuadrado
+                    : "",
+                resumen.consumoAnual.disponible && resumen.consumoAnual.porTrabajador === null
+                    ? resumen.consumoAnual.razonTrabajador
+                    : ""
+            ].filter(Boolean).join(" "));
             ponerTexto("resumenImporte", resumen.importes.length
                 ? `$${formatearNumero(resumen.sumaImportes)} (suma capturada; periodo sin identificar)`
                 : sinDato);
@@ -769,7 +889,9 @@
             ponerValor("resumenEstado", "Captura local de sesión; no validada en servidor");
             const modulos = ["datos_generales.html", "informacion_tecnica.html", "sistema_generacion.html", "servicios_electricos.html", "evaluacion_sitio.html", "censo_carga.html"];
             ponerValor("resumenModulos", `${modulos.filter(modulo => window.AEEHState.hasModuleState(modulo)).length} de ${modulos.length} con estado local guardado`);
-            ponerValor("resumenPeriodo", resumen.registros.length ? "Sin fechas de periodo capturadas" : "Sin periodos capturados");
+            ponerValor("resumenPeriodo", resumen.consumoAnual.disponible
+                ? `${window.AEEHAnnualEnergy.formatearFecha(resumen.consumoAnual.inicio)} – ${window.AEEHAnnualEnergy.formatearFecha(resumen.consumoAnual.fin)}`
+                : `No disponible: ${resumen.consumoAnual.razon}`);
             const censoEstado = window.AEEHState?.getModuleFields("censo_carga.html") || {};
             const secciones = ["iluminacion", "computo", "fuerza", "aire_ac", "electrodomesticos", "voz_datos", "equipos_personales", "otros"];
             const censoActiva = secciones.some(seccion => censoEstado[`censoPresent_${seccion}`] === "1");
@@ -832,24 +954,27 @@
                 ["Dirección", value("resumenDireccion")],
                 ["Código postal", value("resumenCodigoPostal")]
             ], 42);
-            seccion(73, "II. DATOS ENERGÉTICOS CAPTURADOS");
+            seccion(73, "II. INDICADORES Y DATOS ENERGÉTICOS");
             filas([
-                ["Consumo", text("resumenConsumo")],
+                ["Consumo anual validado", text("resumenConsumo")],
+                ["Consumo por superficie", text("resumenConsumoM2")],
+                ["Consumo por trabajador", text("resumenConsumoTrabajador")],
+                ["Ventana anual", value("resumenPeriodo")],
+                ["Validación anual", text("resumenEstadoConsumoAnual")],
                 ["Importes", text("resumenImporte")],
                 ["Demanda máxima", text("resumenDemanda")],
                 ["Generación", text("resumenGeneracion")]
-            ], 83);
-            seccion(110, "III. ESTADO Y PENDIENTES");
+            ], 82);
+            seccion(134, "III. ESTADO Y PENDIENTES");
             filas([
                 ["Estado", value("resumenEstado")],
                 ["Módulos", value("resumenModulos")],
-                ["Periodo", value("resumenPeriodo")],
                 ["Censo de Carga", value("resumenCenso")]
-            ], 120);
-            seccion(149, "IV. OBSERVACIONES");
+            ], 144);
+            seccion(165, "IV. OBSERVACIONES");
             doc.setFont("helvetica", "normal");
             doc.setFontSize(9);
-            doc.text(doc.splitTextToSize(obs, 245), 18, 163);
+            doc.text(doc.splitTextToSize(obs, 245), 18, 179);
             doc.setFontSize(8);
             doc.setTextColor(90);
             doc.text(`Generado ${new Date().toLocaleDateString("es-MX")} desde el estado local de esta sesión.`, 148, 198, { align: "center" });
@@ -857,6 +982,9 @@
         }
 
         document.addEventListener("DOMContentLoaded", actualizarResumenInmueble);
+        window.addEventListener("pageshow", event => {
+            if (event.persisted) actualizarResumenInmueble();
+        });
 
         const nombre =
             sessionStorage.getItem("nombre");

@@ -374,6 +374,10 @@
             background: #faf6f7;
         }
 
+        .resumen-servicio.total-general dl {
+            grid-template-rows: none;
+        }
+
         .resumen-servicio h4 {
             margin-bottom: 8px;
             color: #701F2F;
@@ -465,6 +469,7 @@
     <link rel="stylesheet" href="app.css">
     <script src="app_state.js" defer></script>
     <script src="app_header.js" defer></script>
+    <script src="consumo_anual.js" defer></script>
 </head>
 <meta charset="UTF-8">
 
@@ -639,7 +644,7 @@
                         Guardar
                     </button>
 
-                    <button class="btn" style="background:#1565C0;color:white;" onclick="irAPlanTrabajo()">
+                    <button class="btn btn-accion-secundaria" onclick="irAPlanTrabajo()">
                         Plan de Trabajo
                     </button>
 
@@ -693,56 +698,192 @@
             };
         }
 
+        const categoriasCensoBase = [
+            { id: "iluminacion", nombre: "ILUMINACIÓN", requeridos: ["cantidadLuminarios", "lamparasPorLuminario", "potenciaLamparaW", "horasSemanaLaboral", "horasFinSemana"] },
+            { id: "computo", nombre: "CÓMPUTO", requeridos: ["cantidad", "potenciaW", "horasSemanaLaboral", "horasFinSemana"] },
+            { id: "fuerza", nombre: "FUERZA", requeridos: ["cantidad", "potenciaW", "horasSemanaLaboral", "horasFinSemana"] },
+            { id: "aire_ac", nombre: "AIRE AC.", requeridos: ["cantidad", "potenciaW", "horasSemanaLaboral", "horasFinSemana"] },
+            { id: "electrodomesticos", nombre: "ELECTRODOMESTICOS", requeridos: ["cantidad", "potenciaW", "horasSemanaLaboral", "horasFinSemana"] },
+            { id: "voz_datos", nombre: "VOZ-DATOS Y VIDEOVIGILANCIA", requeridos: ["cantidad", "potenciaW", "horasSemanaLaboral", "horasFinSemana"] },
+            { id: "equipos_personales", nombre: "EQUIPOS PERSONALES", requeridos: ["cantidad", "potenciaW", "horasSemanaLaboral", "horasFinSemana"] },
+            { id: "otros", nombre: "OTROS", requeridos: ["cantidad", "potenciaW", "horasSemanaLaboral", "horasFinSemana"] }
+        ];
+
+        function valoresFilaCensoBase(row) {
+            if (!row || typeof row !== "object" || Array.isArray(row)) return {};
+            if (row.data && typeof row.data === "object" && !Array.isArray(row.data)) return row.data;
+            if (row.values && typeof row.values === "object" && !Array.isArray(row.values)) return row.values;
+            const { id, requiresCompletion, ...values } = row;
+            return values;
+        }
+
+        function auditarCensoServicioBase(census, serviceIndex, serviceId) {
+            const issues = [];
+            let pendingCategories = 0;
+            let incompleteRows = 0;
+            if (!census || typeof census !== "object" || !census.sections ||
+                typeof census.sections !== "object" || Array.isArray(census.sections)) {
+                return {
+                    valid: false,
+                    pendingCategories: categoriasCensoBase.length,
+                    incompleteRows: 0,
+                    issues: [`Servicio ${serviceIndex}: no tiene un Censo persistido verificable.`]
+                };
+            }
+            if (census.serviceId && String(census.serviceId) !== String(serviceId)) {
+                issues.push(`Servicio ${serviceIndex}: la identidad guardada del Censo no coincide con su servicio activo.`);
+            }
+
+            categoriasCensoBase.forEach(categoria => {
+                const review = census.categoryReview?.[categoria.id];
+                const section = census.sections[categoria.id];
+                let rows = [];
+                if (section !== undefined) {
+                    if (!section || typeof section !== "object" || !Array.isArray(section.rows)) {
+                        issues.push(`Servicio ${serviceIndex}, ${categoria.nombre}: los registros no tienen un formato verificable.`);
+                    } else {
+                        rows = section.rows;
+                    }
+                }
+
+                if (review?.reviewed !== true || typeof review.equipmentPresent !== "boolean") {
+                    pendingCategories++;
+                    issues.push(`Servicio ${serviceIndex}, ${categoria.nombre}: falta una revisión explícita.`);
+                    return;
+                }
+
+                let completeRecords = 0;
+                let hasAnyRowData = false;
+                let invalidRows = false;
+                rows.forEach((row, rowIndex) => {
+                    if (!row || typeof row !== "object" || Array.isArray(row)) {
+                        invalidRows = true;
+                        issues.push(`Servicio ${serviceIndex}, ${categoria.nombre}, fila ${rowIndex + 1}: registro no verificable.`);
+                        return;
+                    }
+                    if (row.requiresCompletion !== undefined && typeof row.requiresCompletion !== "boolean") {
+                        invalidRows = true;
+                        issues.push(`Servicio ${serviceIndex}, ${categoria.nombre}, fila ${rowIndex + 1}: la marca de fila agregada no es válida.`);
+                    }
+                    const values = valoresFilaCensoBase(row);
+                    const keys = categoria.requeridos;
+                    const hasInput = Object.entries(values).some(([key, value]) =>
+                        !["totalLamparas", "potenciaTotalW", "horasSemana", "consumoAnualKwh"].includes(key) &&
+                        String(value ?? "").trim() !== ""
+                    );
+                    const explicitEmpty = row.requiresCompletion === true && !hasInput;
+                    if (!hasInput && !explicitEmpty) return;
+                    hasAnyRowData = true;
+                    if (explicitEmpty) {
+                        incompleteRows++;
+                        issues.push(`Servicio ${serviceIndex}, ${categoria.nombre}, fila ${rowIndex + 1}: complete o elimine la fila agregada vacía.`);
+                        return;
+                    }
+                    const missing = keys.filter(key =>
+                        String(values[key] ?? "").trim() === "" || !Number.isFinite(Number(values[key]))
+                    );
+                    if (missing.length) {
+                        incompleteRows++;
+                        issues.push(`Servicio ${serviceIndex}, ${categoria.nombre}, fila ${rowIndex + 1}: complete ${missing.join(", ")}.`);
+                        return;
+                    }
+                    completeRecords++;
+                });
+
+                if (review.equipmentPresent === false) {
+                    if (hasAnyRowData) {
+                        issues.push(`Servicio ${serviceIndex}, ${categoria.nombre}: se indicó que no hay equipos, pero quedan registros o filas agregadas.`);
+                    }
+                    return;
+                }
+                if (completeRecords === 0 && !invalidRows) {
+                    issues.push(`Servicio ${serviceIndex}, ${categoria.nombre}: se declaró que hay equipos, pero falta al menos un registro completo.`);
+                }
+            });
+
+            const idsConocidos = new Set(categoriasCensoBase.map(categoria => categoria.id));
+            Object.entries(census.sections).forEach(([sectionId, section]) => {
+                if (idsConocidos.has(sectionId)) return;
+                const rows = Array.isArray(section?.rows) ? section.rows : [];
+                const hasData = rows.some(row => Object.values(valoresFilaCensoBase(row))
+                    .some(value => String(value ?? "").trim() !== ""));
+                if (hasData || section?.present === true) {
+                    issues.push(`Servicio ${serviceIndex}: existe información en una categoría no reconocida (${sectionId}).`);
+                }
+            });
+
+            return { valid: issues.length === 0, pendingCategories, incompleteRows, issues };
+        }
+
+        function censusTieneInformacionDeSeguimiento(census) {
+            const hasReview = Object.values(census?.categoryReview || {}).some(review => review?.reviewed === true);
+            const hasRows = Object.values(census?.sections || {}).some(section =>
+                Array.isArray(section?.rows) && section.rows.some(row => {
+                    const values = valoresFilaCensoBase(row);
+                    return row?.requiresCompletion === true ||
+                        Object.values(values).some(value => String(value ?? "").trim() !== "");
+                })
+            );
+            return Boolean(census?.fileName) || Number(census?.summary?.records) > 0 ||
+                Number(census?.summary?.incomplete) > 0 || hasReview || hasRows;
+        }
+
         function obtenerDatosCensoBase() {
             const servicios = window.AEEHState?.getModuleFields("servicios_electricos.html") || {};
             const identidades = window.AEEHState?.getModuleData("servicios_electricos.html", "identidadesServicios") || {};
             const censos = window.AEEHState?.getModuleData("censo_carga.html", "censosPorServicio") || {};
             const cantidad = Math.max(0, Number.parseInt(servicios.cantidadMedidores, 10) || 0);
+            const directorio = validarDirectorioIdentidadesBase(cantidad, servicios, identidades);
             const serviciosResumen = [];
             const idsActivos = new Set();
-            for (let index = 1; index <= cantidad; index++) {
-                const id = String(servicios[`servicioIdentidad_${index}`] || identidades.activeByIndex?.[index] || "");
-                if (!id || idsActivos.has(id)) continue;
-                idsActivos.add(id);
-                const censo = censos.services?.[id] || null;
+            directorio.servicios.forEach(servicio => {
+                const { index, serviceId } = servicio;
+                const id = serviceId;
+                if (id) idsActivos.add(id);
+                const censo = id ? (censos.services?.[id] || null) : null;
                 const summary = censo?.summary || { records: 0, incomplete: 0, power: 0, annual: 0 };
+                const audit = auditarCensoServicioBase(censo, index, id);
                 serviciosResumen.push({
                     index,
+                    identidadValida: Boolean(id),
                     serviceNumber: String(servicios[`servicio_${index}`] || "").trim(),
                     censo,
+                    audit,
                     records: Number(summary.records) || 0,
-                    incomplete: Number(summary.incomplete) || 0,
+                    incomplete: audit.incompleteRows,
                     power: Number(summary.power) || 0,
                     annual: Number(summary.annual) || 0
                 });
-            }
+            });
             const orphanCount = Object.entries(censos.services || {})
-                .filter(([id, census]) => !idsActivos.has(id) && (
-                    Boolean(census?.fileName) ||
-                    Number(census?.summary?.records) > 0 ||
-                    Number(census?.summary?.incomplete) > 0
-                )).length;
-            const unassignedCount = Array.isArray(censos.unassigned) ? censos.unassigned.length : 0;
+                .filter(([id, census]) => !idsActivos.has(id) && censusTieneInformacionDeSeguimiento(census)).length;
+            const unassignedCount = Array.isArray(censos.unassigned)
+                ? censos.unassigned.filter(item => censusTieneInformacionDeSeguimiento(item?.census)).length
+                : 0;
             const totalRegistros = serviciosResumen.reduce((total, servicio) => total + servicio.records, 0);
             const totalPotencia = serviciosResumen.reduce((total, servicio) => total + servicio.power, 0);
             const totalConsumo = serviciosResumen.reduce((total, servicio) => total + servicio.annual, 0);
             const totalIncompletos = serviciosResumen.reduce((total, servicio) => total + servicio.incomplete, 0);
             const serviciosSinCenso = serviciosResumen.filter(servicio =>
-                !servicio.censo || servicio.records === 0
+                !servicio.censo
             ).length;
+            const serviciosPendientesRevision = serviciosResumen.filter(servicio => !servicio.audit.valid).length;
+            const categoriasPendientes = serviciosResumen.reduce((total, servicio) =>
+                total + servicio.audit.pendingCategories, 0);
             const hasData = totalRegistros > 0;
             const coberturaCompleta = serviciosResumen.length > 0 &&
-                serviciosSinCenso === 0 &&
-                totalIncompletos === 0 &&
-                orphanCount === 0 &&
-                unassignedCount === 0;
+                serviciosPendientesRevision === 0 &&
+                directorio.errores.length === 0;
             renderizarResumenCenso({
                 serviciosResumen,
+                erroresIdentidad: directorio.errores,
                 totalRegistros,
                 totalPotencia,
                 totalConsumo,
                 totalIncompletos,
                 serviciosSinCenso,
+                serviciosPendientesRevision,
+                categoriasPendientes,
                 orphanCount,
                 unassignedCount,
                 coberturaCompleta,
@@ -755,9 +896,12 @@
                 totalConsumo,
                 totalIncompletos,
                 serviciosSinCenso,
+                serviciosPendientesRevision,
+                categoriasPendientes,
                 orphanCount,
                 unassignedCount,
                 coberturaCompleta,
+                erroresIdentidad: directorio.errores,
                 serviciosResumen
             };
         }
@@ -771,12 +915,12 @@
                     : `Servicio ${servicio.index}`;
                 const tieneCenso = Boolean(servicio.censo);
                 const estadoServicio = !tieneCenso
-                    ? "Sin Censo asignado"
-                    : servicio.incomplete
-                        ? `${servicio.incomplete} fila(s) incompleta(s); cobertura parcial`
-                        : servicio.records
-                            ? "Información completa"
-                            : "Sin registros completos";
+                    ? "Sin Censo persistido"
+                    : servicio.audit.valid
+                        ? "Ocho categorías revisadas y completas"
+                        : servicio.incomplete
+                            ? `${servicio.incomplete} fila(s) incompleta(s); revisión pendiente`
+                            : `${servicio.audit.issues.length} pendiente(s) o inconsistencia(s) en el Censo`;
                 return `
                     <article class="card" aria-label="${escaparHtml(nombre)}">
                         <h4>${escaparHtml(nombre)}</h4>
@@ -801,13 +945,19 @@
             contenedor.innerHTML = tarjetas.join("");
             const alertas = [];
             if (!resumen.serviciosResumen.length) alertas.push("No hay servicios eléctricos registrados.");
-            if (resumen.serviciosSinCenso) alertas.push(`${resumen.serviciosSinCenso} servicio(s) sin Censo.`);
+            if (resumen.erroresIdentidad?.length) {
+                alertas.push("No se pueden verificar las identidades de los servicios: " + resumen.erroresIdentidad.join(" "));
+            }
+            if (resumen.serviciosSinCenso) alertas.push(`${resumen.serviciosSinCenso} servicio(s) sin Censo persistido.`);
+            if (resumen.serviciosPendientesRevision) {
+                alertas.push(`${resumen.serviciosPendientesRevision} servicio(s) con revisión del Censo pendiente o incompleta; ${resumen.categoriasPendientes} categoría(s) aún no tienen revisión explícita.`);
+            }
             if (resumen.totalIncompletos) alertas.push(`${resumen.totalIncompletos} fila(s) incompleta(s), excluida(s) de los totales.`);
             if (resumen.orphanCount || resumen.unassignedCount) {
-                alertas.push(`${resumen.orphanCount + resumen.unassignedCount} Censo(s) sin asignar a servicios vigentes.`);
+                alertas.push(`Aviso: ${resumen.orphanCount + resumen.unassignedCount} Censo(s) conservado(s) sin servicio vigente o sin asignar; no se incluyen en los totales ni bloquean la finalización.`);
             }
             if (resumen.serviciosResumen.length && resumen.coberturaCompleta) {
-                alertas.push("Cobertura completa: todos los servicios tienen registros completos y no hay censos sin asignar.");
+                alertas.push("Cobertura validada: las ocho categorías de cada servicio eléctrico activo fueron revisadas y cumplen los criterios.");
             } else if (!resumen.hasData && !alertas.length) {
                 alertas.push("No hay registros completos de Censo de Carga.");
             }
@@ -919,22 +1069,92 @@
             return { cantidadServicios, registros };
         }
 
-        function obtenerDirectorioServiciosGeneracionBase(cantidadServicios, servicios) {
-            const identidades = servicios.moduleData?.identidadesServicios || {};
-            return Array.from({ length: cantidadServicios }, (_, indice) => {
+        function normalizarIdentidadServicioBase(valor) {
+            return String(valor ?? "").trim();
+        }
+
+        function leerCampoIdentidadServicioBase(campos, clave) {
+            return campos instanceof Map
+                ? campos.get(`id:${clave}`)?.value
+                : campos?.[clave];
+        }
+
+        // The summary and final checks must resolve the same canonical service IDs.
+        function validarDirectorioIdentidadesBase(cantidadServicios, campos, identidades) {
+            const activeByIndex = identidades?.activeByIndex &&
+                typeof identidades.activeByIndex === "object" && !Array.isArray(identidades.activeByIndex)
+                ? identidades.activeByIndex
+                : {};
+            const errores = [];
+            const idsPorIndice = new Map();
+            const indicesPorId = new Map();
+            const identidadRaw = Number.parseInt(identidades?.activeCount, 10);
+            if (!identidades?.activeByIndex || typeof identidades.activeByIndex !== "object" || Array.isArray(identidades.activeByIndex)) {
+                errores.push("El directorio de identidades tiene un formato invalido.");
+            }
+            if (!Number.isInteger(identidadRaw) || identidadRaw !== cantidadServicios) {
+                errores.push("La cantidad activa no coincide con el directorio de identidades.");
+            }
+
+            for (let index = 1; index <= cantidadServicios; index++) {
+                const clave = `servicioIdentidad_${index}`;
+                const serviceId = normalizarIdentidadServicioBase(activeByIndex[index]);
+                const fieldRaw = leerCampoIdentidadServicioBase(campos, clave);
+                const fieldId = normalizarIdentidadServicioBase(fieldRaw);
+                idsPorIndice.set(index, serviceId);
+
+                if (!serviceId) {
+                    errores.push(`Servicio ${index}: falta la identidad del directorio activo.`);
+                }
+                if (fieldRaw === undefined || fieldRaw === null || fieldId === "") {
+                    errores.push(`Servicio ${index}: falta la identidad persistida del formulario.`);
+                } else if (serviceId && fieldId !== serviceId) {
+                    errores.push(`Servicio ${index}: la identidad persistida no coincide con el directorio.`);
+                }
+                if (serviceId && indicesPorId.has(serviceId)) {
+                    errores.push(`Servicios ${indicesPorId.get(serviceId)} y ${index}: el directorio repite una identidad.`);
+                } else if (serviceId) {
+                    indicesPorId.set(serviceId, index);
+                }
+            }
+
+            const servicios = Array.from({ length: cantidadServicios }, (_, indice) => {
                 const index = indice + 1;
+                const serviceId = idsPorIndice.get(index) || "";
                 return {
                     index,
-                    serviceId: String(
-                        servicios.fields.get(`id:servicioIdentidad_${index}`)?.value ||
-                        identidades.activeByIndex?.[index] || ""
-                    ).trim()
+                    serviceId: errores.length ? "" : serviceId
                 };
-            }).filter(servicio => servicio.serviceId);
+            });
+            return { servicios, errores };
+        }
+
+        function obtenerDirectorioServiciosGeneracionBase(cantidadServicios, servicios) {
+            const identidades = servicios.moduleData?.identidadesServicios || {};
+            return validarDirectorioIdentidadesBase(cantidadServicios, servicios.fields, identidades);
+        }
+
+        function estadoModalidadAsociacionGeneracionBase(generacion) {
+            if (generacion.fields.get("id:tieneGeneracion")?.value !== "si") return "sin-generacion";
+            const modalidad = String(generacion.fields.get("id:esquemaOperacion")?.value ?? "");
+            if (!modalidad.trim()) return "modalidad-pendiente";
+            if (modalidad === "Se desconoce") return "modalidad-desconocida";
+            if (["Interconectado a la Red (On-Grid)", "Sistema Híbrido"].includes(modalidad)) {
+                return "requiere-asociacion";
+            }
+            if (["Sistema Aislado (Off-Grid)", "Planta de Emergencia"].includes(modalidad)) {
+                return "no-requerida";
+            }
+            return "modalidad-no-reconocida";
+        }
+
+        function modalidadRequiereAsociacionGeneracionBase(generacion) {
+            return estadoModalidadAsociacionGeneracionBase(generacion) === "requiere-asociacion";
         }
 
         function resolverAsociacionGeneracionBase(cantidadServicios, servicios, generacion) {
-            const directorio = obtenerDirectorioServiciosGeneracionBase(cantidadServicios, servicios);
+            const resultadoDirectorio = obtenerDirectorioServiciosGeneracionBase(cantidadServicios, servicios);
+            const directorio = resultadoDirectorio.servicios;
             const asociacion = servicios.moduleData?.asociacionGeneracion || {};
             const serviceIdNuevo = String(asociacion.serviceId || "").trim();
             const indiceHistorico = Number.parseInt(generacion.fields.get("id:servicioGeneracion")?.value, 10);
@@ -943,8 +1163,27 @@
                 : null;
             const tieneHistorico = String(generacion.fields.get("id:servicioGeneracion")?.value || "").trim() !== "";
 
-            if (generacion.fields.get("id:tieneGeneracion")?.value !== "si") {
+            const estadoModalidad = estadoModalidadAsociacionGeneracionBase(generacion);
+            if (estadoModalidad === "sin-generacion") {
                 return { estado: "sin-generacion", servicio: null, serviceId: "", directorio };
+            }
+            if (estadoModalidad === "modalidad-pendiente") {
+                return { estado: "modalidad-pendiente", servicio: null, serviceId: "", directorio };
+            }
+            if (estadoModalidad === "modalidad-no-reconocida") {
+                return { estado: "modalidad-no-reconocida", servicio: null, serviceId: "", directorio };
+            }
+            if (estadoModalidad === "modalidad-desconocida") {
+                return { estado: "modalidad-desconocida", servicio: null, serviceId: "", directorio };
+            }
+            if (estadoModalidad === "no-requerida") {
+                return { estado: "no-requerida", servicio: null, serviceId: "", directorio };
+            }
+            if (resultadoDirectorio.errores.length) {
+                return { estado: "identidades-invalidas", servicio: null, serviceId: "", directorio, errores: resultadoDirectorio.errores };
+            }
+            if (asociacion.requiereRevisionIdentidad === true) {
+                return { estado: "revision-identidades", servicio: null, serviceId: "", directorio };
             }
             if (!serviceIdNuevo && !tieneHistorico) {
                 return { estado: "ausente", servicio: null, serviceId: "", directorio };
@@ -1001,6 +1240,7 @@
             const resolucion = resolverAsociacionGeneracionBase(cantidadServicios, servicios, {
                 fields: new Map([
                     ["id:tieneGeneracion", { value: generacion.tieneGeneracion }],
+                    ["id:esquemaOperacion", { value: generacion.esquemaOperacion }],
                     ["id:servicioGeneracion", { value: generacion.servicioGeneracion }]
                 ])
             });
@@ -1016,13 +1256,21 @@
                 existe: true,
                 servicio,
                 asociacionEstado: resolucion.estado,
+                requiereAsociacion: ![
+                    "sin-generacion",
+                    "no-requerida",
+                    "modalidad-desconocida",
+                    "modalidad-pendiente",
+                    "modalidad-no-reconocida"
+                ]
+                    .includes(resolucion.estado),
                 tipo: nombresTipo[generacion.tipoSistema] || String(generacion.tipoSistema || "").trim(),
                 capacidad: capacidadCapturada?.valor ?? null,
                 capacidadInstalada: capacidadCapturada?.campo === "capacidadInstalada"
             };
         }
 
-        function resumirServicio(servicios, registros, servicio, generacion, superficieConstruida) {
+        function resumirServicio(servicios, registros, servicio, generacion, consumoAnualValidado) {
             const registrosServicio = registros.filter(registro => registro.servicio === servicio);
             const consumos = registrosServicio.filter(registro => registro.consumo !== null);
             const importes = registrosServicio.filter(registro => registro.importe !== null);
@@ -1041,21 +1289,19 @@
                 : periodosBimestrales >= 6
                     ? 6
                     : null;
-            const consumoAnual = divisorAnual && consumoCapturado !== null ? consumoCapturado : null;
-            const superficieValida = superficieConstruida !== null && superficieConstruida > 0;
-            const consumoEspecifico = superficieValida && consumoAnual !== null
-                ? consumoAnual / superficieConstruida
-                : null;
-            const estadoConsumoEspecifico = !superficieValida
-                ? "Pendiente: complete una superficie construida mayor que cero."
-                : consumoAnual === null
-                    ? "Pendiente: falta un consumo anual válido."
-                    : `${formatearNumero(consumoEspecifico)} kWh/m²·año`;
             const demanda = numeroCapturado(servicios[`demandaMaxima_${servicio}`]);
             let textoGeneracion = "Este servicio no cuenta con un sistema de generación.";
 
             if (generacion.existe) {
-                if (["conflicto", "inactiva", "historica-ambigua"].includes(generacion.asociacionEstado)) {
+                if (generacion.asociacionEstado === "modalidad-pendiente") {
+                    textoGeneracion = "Generación capturada; complete la modalidad de conexión en Sistema de Generación antes de finalizar.";
+                } else if (generacion.asociacionEstado === "modalidad-no-reconocida") {
+                    textoGeneracion = "Generación capturada; revise el valor histórico de modalidad en Sistema de Generación antes de finalizar.";
+                } else if (generacion.asociacionEstado === "modalidad-desconocida") {
+                    textoGeneracion = "Generación capturada; la modalidad se indicó como desconocida y no requiere asociación.";
+                } else if (!generacion.requiereAsociacion) {
+                    textoGeneracion = "Sistema de generación capturado; esta modalidad no requiere asociarlo a un servicio eléctrico.";
+                } else if (["conflicto", "inactiva", "historica-ambigua", "identidades-invalidas", "revision-identidades"].includes(generacion.asociacionEstado)) {
                     textoGeneracion = "Generación capturada; la asociación requiere confirmación.";
                 } else if (generacion.servicio === null) {
                     textoGeneracion = "Generación capturada; falta asociarla a un servicio eléctrico.";
@@ -1075,12 +1321,7 @@
             return {
                 servicio,
                 consumoCapturado,
-                consumoAnual,
-                consumoPromedioAnual: divisorAnual && consumoCapturado !== null
-                    ? consumoCapturado / divisorAnual
-                    : null,
-                consumoEspecifico,
-                estadoConsumoEspecifico,
+                consumoAnual: consumoAnualValidado,
                 facturacionCapturada,
                 facturacionAnual: divisorAnual && facturacionCapturada !== null
                     ? facturacionCapturada
@@ -1117,19 +1358,12 @@
             })[caracter]);
         }
 
-        function presentarValorResumen(texto, cantidadServicios) {
+        function presentarValorResumen(texto) {
             if (texto === "Sin información capturada.") {
                 return { principal: "Sin información", secundario: "" };
             }
             if (texto.startsWith("No disponible:")) {
-                const detalle = texto.includes("uno o más servicios")
-                    ? cantidadServicios > 1
-                        ? "Cobertura anual insuficiente en uno o más servicios"
-                        : "Cobertura anual insuficiente"
-                    : texto.includes("cobertura anual o facturación insuficiente")
-                        ? "Cobertura anual o facturación insuficiente"
-                        : "Cobertura anual insuficiente";
-                return { principal: "No disponible", secundario: detalle };
+                return { principal: "No disponible", secundario: texto.slice("No disponible:".length).trim() };
             }
             if (texto === "Generación capturada; falta asociarla a un servicio eléctrico.") {
                 return {
@@ -1147,12 +1381,12 @@
             return { principal: texto, secundario: "" };
         }
 
-        function renderizarFilaResumen(etiqueta, texto, cantidadServicios, esVacia = false) {
+        function renderizarFilaResumen(etiqueta, texto, esVacia = false) {
             if (esVacia) {
                 return '<div class="resumen-fila resumen-fila-vacia" aria-hidden="true"></div>';
             }
 
-            const valor = presentarValorResumen(texto, cantidadServicios);
+            const valor = presentarValorResumen(texto);
             return `
                 <div class="resumen-fila">
                     <dt>${escaparHtml(etiqueta)}</dt>
@@ -1166,7 +1400,7 @@
             `;
         }
 
-        function renderizarResumenEnergetico(serviciosResumen, cantidadServicios, generacion) {
+        function renderizarResumenEnergetico(serviciosResumen, cantidadServicios, generacion, consumoAnual) {
             const contenedor = document.getElementById("resumenEnergeticoServicios");
             const estado = document.getElementById("resumenEstadoServicios");
             const filas = [
@@ -1176,10 +1410,6 @@
                 ["Consumo anual", servicio => servicio.consumoAnual === null
                     ? "No disponible: cobertura anual insuficiente."
                     : `${formatearNumero(servicio.consumoAnual)} kWh`],
-                ["Consumo específico", servicio => servicio.estadoConsumoEspecifico],
-                ["Consumo promedio anual", servicio => servicio.consumoPromedioAnual === null
-                    ? "No disponible: cobertura anual insuficiente."
-                    : `${formatearNumero(servicio.consumoPromedioAnual)} kWh/año`],
                 ["Facturación total", servicio => servicio.facturacionCapturada === null
                     ? "Sin información capturada."
                     : `$${formatearNumero(servicio.facturacionCapturada)}`],
@@ -1196,11 +1426,12 @@
             ];
 
             estado.textContent = `Servicios eléctricos registrados: ${cantidadServicios}.`;
+            estado.textContent += ` ${consumoAnual.razon}`;
             const tarjetas = serviciosResumen.map(servicio => `
                 <section class="resumen-servicio" aria-label="Resumen del Servicio ${servicio.servicio}">
                     <h4>Servicio ${servicio.servicio}</h4>
                     <dl>
-                        ${filas.map(([etiqueta, valor]) => renderizarFilaResumen(etiqueta, valor(servicio), cantidadServicios)).join("")}
+                        ${filas.map(([etiqueta, valor]) => renderizarFilaResumen(etiqueta, valor(servicio))).join("")}
                     </dl>
                 </section>
             `);
@@ -1214,16 +1445,26 @@
                 );
                 const filasGenerales = [
                     ["Consumo total capturado", totalPorPropiedad("consumoCapturado", valor => `${formatearNumero(valor)} kWh`)],
-                    ["Consumo anual", totalPorPropiedad("consumoAnual", valor => `${formatearNumero(valor)} kWh`, true)],
-                    ["Consumo promedio anual", totalPorPropiedad("consumoPromedioAnual", valor => `${formatearNumero(valor)} kWh/año`, true)],
+                    ["Consumo anual validado", consumoAnual.disponible
+                        ? `${formatearNumero(consumoAnual.consumoAnual)} kWh/año`
+                        : `No disponible: ${consumoAnual.razon}`],
+                    ["Ventana anual de referencia", consumoAnual.disponible
+                        ? `${window.AEEHAnnualEnergy.formatearFecha(consumoAnual.inicio)} – ${window.AEEHAnnualEnergy.formatearFecha(consumoAnual.fin)}`
+                        : "No disponible"],
+                    ["Consumo por superficie", consumoAnual.porMetroCuadrado === null
+                        ? `No disponible: ${consumoAnual.razonMetroCuadrado}`
+                        : `${formatearNumero(consumoAnual.porMetroCuadrado)} kWh/m²·año`],
+                    ["Consumo por trabajador", consumoAnual.porTrabajador === null
+                        ? `No disponible: ${consumoAnual.razonTrabajador}`
+                        : `${formatearNumero(consumoAnual.porTrabajador)} kWh/persona·año`],
                     ["Facturación total", totalPorPropiedad("facturacionCapturada", valor => `$${formatearNumero(valor)}`)],
                     ["Facturación anual", totalPorPropiedad("facturacionAnual", valor => `$${formatearNumero(valor)}`, true)],
                     ["Facturación promedio anual", totalPorPropiedad("facturacionPromedioAnual", valor => `$${formatearNumero(valor)}/año`, true)]
                 ];
                 const filasTotalesRenderizadas = [
-                    ...filasGenerales.map(([etiqueta, valor]) => renderizarFilaResumen(etiqueta, valor, cantidadServicios)),
-                    renderizarFilaResumen("", "", cantidadServicios, true),
-                    renderizarFilaResumen("", "", cantidadServicios, true)
+                    ...filasGenerales.map(([etiqueta, valor]) => renderizarFilaResumen(etiqueta, valor)),
+                    renderizarFilaResumen("", "", true),
+                    renderizarFilaResumen("", "", true)
                 ];
                 tarjetas.push(`
                     <section class="resumen-servicio total-general" aria-label="Resumen total general">
@@ -1234,38 +1475,47 @@
                     </section>
                 `);
             } else {
-                estado.textContent = "Sin servicios eléctricos capturados.";
+                estado.textContent = `Sin servicios eléctricos capturados. ${consumoAnual.razon}`;
             }
 
             contenedor.innerHTML = tarjetas.join("");
         }
 
         function actualizarLineaBase() {
+            reconciliarCompletitudHistorica();
             const expediente = leerExpediente();
             if (!expediente) return;
 
             const { servicios } = expediente;
-            const superficieConstruida = numeroCapturado(expediente.general?.superficieConstruida);
+            const consumoAnualValidado = window.AEEHAnnualEnergy.calcularDesdeCampos({
+                servicios,
+                superficieConstruida: expediente.general?.superficieConstruida,
+                numeroTrabajadores: expediente.tecnico?.numeroTrabajadores
+            });
             const censoBase = obtenerDatosCensoBase();
             const { cantidadServicios, registros } = obtenerFacturaciones(servicios || {});
             const consumos = registros.filter(registro => registro.consumo !== null);
             const totalConsumo = consumos.reduce((total, registro) => total + registro.consumo, 0);
             const generacion = obtenerGeneracionBase(cantidadServicios);
+            const consumoAnualPorServicio = new Map(consumoAnualValidado.servicios.map(servicio => [
+                servicio.indice,
+                consumoAnualValidado.disponible ? servicio.consumoAnual : null
+            ]));
             const serviciosResumen = Array.from({ length: cantidadServicios }, (_, indice) =>
-                resumirServicio(servicios || {}, registros, indice + 1, generacion, superficieConstruida)
+                resumirServicio(
+                    servicios || {},
+                    registros,
+                    indice + 1,
+                    generacion,
+                    consumoAnualPorServicio.get(indice + 1) ?? null
+                )
             );
-            renderizarResumenEnergetico(serviciosResumen, cantidadServicios, generacion);
+            renderizarResumenEnergetico(serviciosResumen, cantidadServicios, generacion, consumoAnualValidado);
 
-            const coberturaAnual = serviciosResumen.length > 0 &&
-                serviciosResumen.every(servicio => servicio.consumoAnual !== null);
+            const coberturaAnual = consumoAnualValidado.disponible;
             const coberturaFacturacionAnual = serviciosResumen.length > 0 &&
                 serviciosResumen.every(servicio => servicio.facturacionAnual !== null);
-            const consumoAnual = coberturaAnual
-                ? serviciosResumen.reduce((total, servicio) => total + servicio.consumoAnual, 0)
-                : null;
-            const consumoPromedioAnual = coberturaAnual
-                ? serviciosResumen.reduce((total, servicio) => total + servicio.consumoPromedioAnual, 0)
-                : null;
+            const consumoAnual = coberturaAnual ? consumoAnualValidado.consumoAnual : null;
             const facturacionAnual = coberturaFacturacionAnual
                 ? serviciosResumen.reduce((total, servicio) => total + servicio.facturacionAnual, 0)
                 : null;
@@ -1337,17 +1587,19 @@
                 ? `Censo de Carga (estimación independiente de la facturación): ${censoBase.totalRegistros} registros completos; potencia ${formatearNumero(censoBase.totalPotencia)} W; consumo anual estimado ${formatearNumero(censoBase.totalConsumo)} kWh/año.`
                 : "Sin registros completos de Censo de Carga.";
             const coberturaCensoTexto = [
-                censoBase.serviciosSinCenso ? `${censoBase.serviciosSinCenso} servicio(s) sin registros completos de Censo` : "",
+                censoBase.serviciosSinCenso ? `${censoBase.serviciosSinCenso} servicio(s) sin Censo persistido` : "",
+                censoBase.serviciosPendientesRevision
+                    ? `${censoBase.serviciosPendientesRevision} servicio(s) con categorías pendientes o inconsistentes` : "",
                 censoBase.totalIncompletos ? `${censoBase.totalIncompletos} fila(s) incompleta(s)` : "",
-                censoBase.orphanCount + censoBase.unassignedCount
-                    ? `${censoBase.orphanCount + censoBase.unassignedCount} Censo(s) sin asignar`
-                    : ""
             ].filter(Boolean).join("; ");
-            const censoDetalle = coberturaCensoTexto
+            let censoDetalle = coberturaCensoTexto
                 ? `${censoTexto} Cobertura incompleta: ${coberturaCensoTexto}.`
                 : censoBase.coberturaCompleta
-                    ? `${censoTexto} Todos los servicios tienen Censo con registros completos.`
+                    ? `${censoTexto} Las ocho categorías de cada servicio eléctrico activo están revisadas y cumplen los criterios.`
                     : censoTexto;
+            if (censoBase.orphanCount + censoBase.unassignedCount) {
+                censoDetalle += ` Aviso: se conservan ${censoBase.orphanCount + censoBase.unassignedCount} Censo(s) sin servicio vigente o sin asignar; no se incluyen en totales ni bloquean la finalización.`;
+            }
 
             if (consumos.length === 0) {
                 estadoLineaBase.textContent = "Sin información de consumo capturada.";
@@ -1358,15 +1610,15 @@
             }
 
             if (!coberturaAnual) {
-                estadoLineaBase.textContent = "Captura parcial de consumo; no es posible sustentar un indicador anual confiable.";
-                diagnostico.textContent = "Diagnóstico pendiente: falta cobertura anual suficiente para concluir un comportamiento sustentado.";
-                detalleDiagnostico.value = `${censoDetalle}\nSe capturaron ${consumos.length} registros con consumo. Se requiere cobertura suficiente en cada servicio: 12 periodos mensuales o 6 bimestrales para sostener los indicadores anuales y sus promedios.`;
+                estadoLineaBase.textContent = "No se validó un consumo anual consolidado.";
+                diagnostico.textContent = `Diagnóstico pendiente: ${consumoAnualValidado.razon}`;
+                detalleDiagnostico.value = `${censoDetalle}\nSe capturaron ${consumos.length} registros con consumo. El indicador anual no está disponible: ${consumoAnualValidado.razon}`;
                 return;
             }
 
-            estadoLineaBase.textContent = "Indicadores anuales y promedio disponibles con información suficiente.";
-            diagnostico.textContent = `Se observan ${registros.filter(registro => registro.consumo !== null).length} registros de consumo con cobertura anual suficiente.`;
-            detalleDiagnostico.value = `${censoDetalle}\nConsumo total capturado de Servicios Eléctricos: ${formatearNumero(totalConsumo)} kWh. Consumo anual: ${formatearNumero(consumoAnual)} kWh. Consumo promedio anual: ${formatearNumero(consumoPromedioAnual)} kWh/año. Facturación anual: $${facturacionAnual === null ? "No disponible por cobertura insuficiente." : formatearNumero(facturacionAnual)}. Facturación promedio anual: ${facturacionPromedioAnual === null ? "No disponible por cobertura insuficiente." : `$${formatearNumero(facturacionPromedioAnual)}/año`}.`;
+            estadoLineaBase.textContent = "Consumo anual validado para la ventana común de referencia.";
+            diagnostico.textContent = `Consumo anual validado del ${window.AEEHAnnualEnergy.formatearFecha(consumoAnualValidado.inicio)} al ${window.AEEHAnnualEnergy.formatearFecha(consumoAnualValidado.fin)}.`;
+            detalleDiagnostico.value = `${censoDetalle}\nConsumo total capturado de Servicios Eléctricos: ${formatearNumero(totalConsumo)} kWh. Consumo anual validado: ${formatearNumero(consumoAnual)} kWh/año (${window.AEEHAnnualEnergy.formatearFecha(consumoAnualValidado.inicio)} a ${window.AEEHAnnualEnergy.formatearFecha(consumoAnualValidado.fin)}). Consumo por superficie: ${consumoAnualValidado.porMetroCuadrado === null ? consumoAnualValidado.razonMetroCuadrado : `${formatearNumero(consumoAnualValidado.porMetroCuadrado)} kWh/m²·año`}. Consumo por trabajador: ${consumoAnualValidado.porTrabajador === null ? consumoAnualValidado.razonTrabajador : `${formatearNumero(consumoAnualValidado.porTrabajador)} kWh/persona·año`}. Facturación anual: $${facturacionAnual === null ? "No disponible por cobertura insuficiente." : formatearNumero(facturacionAnual)}. Facturación promedio anual: ${facturacionPromedioAnual === null ? "No disponible por cobertura insuficiente." : `$${formatearNumero(facturacionPromedioAnual)}/año`}.`;
         }
 
         function regresar() {
@@ -1419,79 +1671,50 @@
         function validarCensosCapturados(censo, servicios) {
             const pendientes = [];
             const censosGuardados = censo.moduleData.censosPorServicio;
-            if (censosGuardados === undefined) return pendientes;
+            const cantidad = Number(servicios.fields.get("id:cantidadMedidores")?.value);
+            if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 50) {
+                pendientes.push({
+                    modulo: "Censo de Carga",
+                    pagina: "censo_carga.html",
+                    campo: "Registre al menos un servicio eléctrico antes de validar sus ocho categorías."
+                });
+                return pendientes;
+            }
+            const identidades = servicios.moduleData.identidadesServicios || {};
+            const directorioIdentidades = validarDirectorioIdentidadesBase(
+                cantidad,
+                servicios.fields,
+                identidades
+            );
+            if (directorioIdentidades.errores.length) {
+                pendientes.push({
+                    modulo: "Censo de Carga",
+                    pagina: "censo_carga.html",
+                    campo: "No se pudo verificar el Censo porque las identidades de los servicios no son válidas y únicas."
+                });
+                return pendientes;
+            }
+            if (censosGuardados === undefined || censosGuardados === null) {
+                directorioIdentidades.servicios.forEach(({ index }) => pendientes.push({
+                    modulo: "Censo de Carga",
+                    pagina: "censo_carga.html",
+                    campo: `Servicio ${index}: no hay un Censo persistido con revisión de sus ocho categorías.`
+                }));
+                return pendientes;
+            }
             const censos = censosGuardados;
             if (!censos || typeof censos !== "object" || Array.isArray(censos) || censos.version !== 1 ||
                 !censos.services || typeof censos.services !== "object" || Array.isArray(censos.services) ||
                 !Array.isArray(censos.unassigned)) {
                 throw new Error("Los censos por servicio tienen un formato inválido.");
             }
-
-            const identidades = servicios.moduleData.identidadesServicios || {};
-            if (identidades !== null && (typeof identidades !== "object" || Array.isArray(identidades))) {
-                throw new Error("Las identidades de los servicios no se pueden verificar.");
-            }
-            const cantidad = Number(servicios.fields.get("id:cantidadMedidores")?.value);
-            if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 50) return pendientes;
-
-            const censosPorId = censos.services || {};
-            const calculados = new Set(["totalLamparas", "potenciaTotalW", "horasSemana", "consumoAnualKwh"]);
-            const seccionesConocidas = new Set([
-                "iluminacion", "computo", "fuerza", "aire_ac", "electrodomesticos",
-                "voz_datos", "equipos_personales", "otros"
-            ]);
-            const etiquetas = {
-                cantidad: "cantidad", cantidadLuminarios: "cantidad de luminarios",
-                lamparasPorLuminario: "lámparas por luminario", potenciaW: "potencia",
-                potenciaLamparaW: "potencia por lámpara", horasSemanaLaboral: "horas de lunes a viernes",
-                horasFinSemana: "horas de sábado y domingo"
-            };
-
-            const serviciosVerificados = new Set();
-            for (let index = 1; index <= cantidad; index++) {
-                const serviceId = String(
-                    servicios.fields.get(`id:servicioIdentidad_${index}`)?.value ||
-                    identidades.activeByIndex?.[index] || ""
-                );
-                if (!serviceId || serviciosVerificados.has(serviceId) || !Object.prototype.hasOwnProperty.call(censosPorId, serviceId)) continue;
-                serviciosVerificados.add(serviceId);
-                const census = censosPorId[serviceId];
-                if (!census || typeof census !== "object" || !census.sections || typeof census.sections !== "object") {
-                    throw new Error(`El Censo asociado al Servicio ${index} no se puede verificar.`);
-                }
-
-                Object.entries(census.sections).forEach(([sectionId, section]) => {
-                    if (!seccionesConocidas.has(sectionId)) {
-                        throw new Error(`El apartado ${sectionId} del Servicio ${index} no se puede verificar.`);
-                    }
-                    if (!section || typeof section !== "object" || !Array.isArray(section.rows)) {
-                        throw new Error(`Las filas del apartado ${sectionId} del Servicio ${index} no se pueden verificar.`);
-                    }
-                    section.rows.forEach((row, rowIndex) => {
-                        if (!row || typeof row !== "object" || !row.data || typeof row.data !== "object") {
-                            throw new Error(`La fila ${rowIndex + 1} del apartado ${sectionId}, Servicio ${index}, no se puede verificar.`);
-                        }
-                        const data = row.data;
-                        const tieneCaptura = Object.entries(data).some(([key, value]) =>
-                            !calculados.has(key) && String(value ?? "").trim() !== ""
-                        );
-                        if (!tieneCaptura) return;
-
-                        const claves = sectionId === "iluminacion"
-                            ? ["cantidadLuminarios", "lamparasPorLuminario", "potenciaLamparaW", "horasSemanaLaboral", "horasFinSemana"]
-                            : ["cantidad", "potenciaW", "horasSemanaLaboral", "horasFinSemana"];
-                        const faltantes = claves.filter(key =>
-                            String(data[key] ?? "").trim() === "" || !Number.isFinite(Number(data[key]))
-                        );
-                        if (faltantes.length) {
-                            pendientes.push({
-                                modulo: "Censo de Carga",
-                                pagina: "censo_carga.html",
-                                campo: `Servicio ${index}, ${sectionId}, fila ${rowIndex + 1}: complete ${faltantes.map(key => etiquetas[key] || key).join(", ")}.`
-                            });
-                        }
-                    });
-                });
+            for (const { index, serviceId } of directorioIdentidades.servicios) {
+                const audit = auditarCensoServicioBase(censos.services[serviceId], index, serviceId);
+                audit.issues.forEach(campo => pendientes.push({
+                    modulo: "Censo de Carga",
+                    pagina: "censo_carga.html",
+                    campo
+                }));
             }
             return pendientes;
         }
@@ -1510,6 +1733,21 @@
                     pagina: "servicios_electricos.html",
                     campo: "Registre entre 1 y 50 medidores eléctricos."
                 });
+            }
+
+            if (cantidadValida) {
+                const directorioIdentidades = validarDirectorioIdentidadesBase(
+                    cantidad,
+                    servicios.fields,
+                    servicios.moduleData?.identidadesServicios || {}
+                );
+                if (directorioIdentidades.errores.length) {
+                    pendientes.push({
+                        modulo: "Servicios Eléctricos",
+                        pagina: "servicios_electricos.html",
+                        campo: "Corrija las identidades de los servicios antes de finalizar: " + directorioIdentidades.errores.join(" ")
+                    });
+                }
             }
 
             if (cantidadValida) {
@@ -1589,13 +1827,27 @@
                 }
             }
 
-            if (generacion.fields.get("id:tieneGeneracion")?.value === "si" && cantidadValida) {
+            if (cantidadValida) {
                 const asociacion = resolverAsociacionGeneracionBase(cantidad, servicios, generacion);
-                if (!["valida", "valida-confirmada", "historica-segura"].includes(asociacion.estado)) {
+                if (!["sin-generacion", "no-requerida", "modalidad-desconocida", "valida", "valida-confirmada", "historica-segura"].includes(asociacion.estado)) {
+                    const modalidadPendiente = asociacion.estado === "modalidad-pendiente";
+                    const modalidadNoReconocida = asociacion.estado === "modalidad-no-reconocida";
                     pendientes.push({
-                        modulo: "Servicios Eléctricos",
-                        pagina: "servicios_electricos.html",
-                        campo: asociacion.estado === "conflicto"
+                        modulo: modalidadPendiente || modalidadNoReconocida
+                            ? "Sistema de Generación"
+                            : "Servicios Eléctricos",
+                        pagina: modalidadPendiente || modalidadNoReconocida
+                            ? "sistema_generacion.html"
+                            : "servicios_electricos.html",
+                        campo: modalidadPendiente
+                            ? "Indique la modalidad de conexión antes de finalizar el registro."
+                            : modalidadNoReconocida
+                                ? "Revise el valor histórico conservado y seleccione una modalidad vigente antes de finalizar."
+                            : asociacion.estado === "identidades-invalidas"
+                            ? "No se puede verificar la identidad de los servicios; revísela antes de finalizar."
+                            : asociacion.estado === "revision-identidades"
+                                ? "Revise las identidades y vuelva a seleccionar el servicio asociado al sistema de generación."
+                                : asociacion.estado === "conflicto"
                             ? "Confirme la asociación nueva del sistema de generación; el valor histórico difiere."
                             : asociacion.estado === "historica-ambigua"
                                 ? "Confirme la asociación del sistema de generación; el valor histórico no puede resolverse con seguridad."
@@ -1608,6 +1860,37 @@
 
             pendientes.push(...validarCensosCapturados(estados.get("censo_carga.html"), servicios));
             return pendientes;
+        }
+
+        function reconciliarCompletitudHistorica() {
+            const paginas = [
+                "perfil_usuario.html", "datos_generales.html", "geolocalizacion.html",
+                "informacion_tecnica.html", "sistema_generacion.html", "servicios_electricos.html",
+                "evaluacion_sitio.html", "censo_carga.html", "linea_base.html"
+            ];
+            try {
+                const estados = new Map(paginas.map(pagina => [
+                    pagina,
+                    leerEstadoPersistidoParaFinalizar(pagina)
+                ]));
+                const pendientes = validarReglasExplicitasDeFinalizacion(estados);
+                const censoValido = !pendientes.some(pendiente => pendiente.modulo === "Censo de Carga");
+                const lineaBaseValida = pendientes.length === 0;
+                const reconciliar = window.AEEHState?.reconcileStageCompletion;
+                if (typeof reconciliar === "function") {
+                    reconciliar("censo_carga.html", censoValido);
+                    reconciliar("linea_base.html", lineaBaseValida);
+                }
+                return { censoValido, lineaBaseValida, pendientes };
+            } catch (error) {
+                console.error("No se pudieron revalidar las marcas históricas de Censo y Línea Base.", error);
+                const reconciliar = window.AEEHState?.reconcileStageCompletion;
+                if (typeof reconciliar === "function") {
+                    reconciliar("censo_carga.html", false);
+                    reconciliar("linea_base.html", false);
+                }
+                return { censoValido: false, lineaBaseValida: false, pendientes: [] };
+            }
         }
 
         function mostrarPendientesFinalizacion(pendientes) {
@@ -1664,6 +1947,9 @@
                     "No fue posible validar los datos guardados; el expediente no se finalizó. Sus datos se conservan y puede reintentar.";
                 return;
             }
+            const censoValido = !pendientes.some(pendiente => pendiente.modulo === "Censo de Carga");
+            window.AEEHState?.reconcileStageCompletion?.("censo_carga.html", censoValido);
+            window.AEEHState?.reconcileStageCompletion?.("linea_base.html", pendientes.length === 0);
             if (pendientes.length) {
                 try {
                     mostrarPendientesFinalizacion(pendientes);
@@ -1676,6 +1962,11 @@
             }
 
             try {
+                if (!window.AEEHState?.confirmStageCompletion?.("linea_base.html")) {
+                    document.getElementById("estadoGuardadoLineaBase").textContent =
+                        "La validación pasó, pero no se confirmó el guardado de la etapa. No se abrió el resumen; guarde de nuevo.";
+                    return;
+                }
                 window.location.href = new URL("resumen_inmueble.html", window.location.href).href;
             } catch (error) {
                 console.error("No fue posible abrir el resumen del expediente.", error);
@@ -1685,6 +1976,9 @@
         }
 
         document.addEventListener("DOMContentLoaded", actualizarLineaBase);
+        window.addEventListener("pageshow", event => {
+            if (event.persisted) actualizarLineaBase();
+        });
 
         const numeroPagina = document.getElementById("numeroPagina");
         if (numeroPagina) {

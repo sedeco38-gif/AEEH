@@ -175,6 +175,55 @@
             font-weight: 600;
         }
 
+        .sistema-ayuda-label {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .sistema-ayuda-label label {
+            margin-bottom: 0;
+        }
+
+        .sistema-ayuda-boton {
+            flex: 0 0 auto;
+            border: 0;
+            padding: 2px 4px;
+            background: transparent;
+            color: #1565C0;
+            font-size: 17px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .sistema-ayuda-boton:focus-visible {
+            outline: 2px solid #1565C0;
+            outline-offset: 2px;
+        }
+
+        .sistema-ayuda-tooltip {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            z-index: 20;
+            width: min(300px, calc(100vw - 48px));
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            background: white;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, .20);
+            color: #555;
+            font-size: 13px;
+            font-weight: normal;
+            line-height: 1.5;
+        }
+
+        .sistema-ayuda-tooltip[hidden] {
+            display: none;
+        }
+
         .campo input {
             padding: 12px;
             border: 1px solid #ccc;
@@ -482,14 +531,24 @@
                                 <option value="fotovoltaico">Fotovoltaico</option>
                                 <option value="eolico">Eólico</option>
                                 <option value="cogeneracion">Cogeneración</option>
-                                <option value="emergencia">Planta de Emergencia</option>
                                 <option value="otro">Otro</option>
                             </select>
+                            <small id="tipoSistemaValorHistorico" class="app-photo-help" role="status" aria-live="polite" hidden></small>
                         </div>
 
                         <div class="campo">
-                            <label for="capacidadInstalada">Capacidad Instalada (kW)</label>
-                            <input id="capacidadInstalada" type="number" min="0" step="any">
+                            <div class="sistema-ayuda-label">
+                                <label for="capacidadInstalada">Capacidad Instalada (kW)</label>
+                                <button id="ayudaCapacidadInstaladaBoton" class="sistema-ayuda-boton" type="button"
+                                    aria-label="Ayuda sobre capacidad instalada" aria-expanded="false"
+                                    aria-controls="ayudaCapacidadInstalada" aria-describedby="ayudaCapacidadInstalada">
+                                    ℹ️
+                                </button>
+                                <div id="ayudaCapacidadInstalada" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                                    Registre la capacidad instalada del sistema de generación, expresada en kilovatios (kW).
+                                </div>
+                            </div>
+                            <input id="capacidadInstalada" type="number" min="0" step="any" aria-describedby="ayudaCapacidadInstalada">
                         </div>
 
                         <div class="campo">
@@ -647,16 +706,26 @@
                         </div>
 
                         <div class="campo">
-                            <label for="esquemaOperacion">Modalidad de generación y consumo de la energía</label>
+                            <div class="sistema-ayuda-label">
+                                <label for="esquemaOperacion">Modalidad de conexión</label>
+                                <button id="ayudaEsquemaOperacionBoton" class="sistema-ayuda-boton" type="button"
+                                    aria-label="Ayuda sobre modalidad de conexión" aria-expanded="false"
+                                    aria-controls="ayudaEsquemaOperacion" aria-describedby="ayudaEsquemaOperacion">
+                                    ℹ️
+                                </button>
+                                <div id="ayudaEsquemaOperacion" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                                    Seleccione la opción que describa la modalidad de conexión: Interconectado a la Red (On-Grid), Sistema Aislado (Off-Grid), Sistema Híbrido o Se desconoce.
+                                </div>
+                            </div>
 
-                            <select id="esquemaOperacion" class="input-select">
+                            <select id="esquemaOperacion" class="input-select" aria-describedby="ayudaEsquemaOperacion">
                                 <option value="">Seleccione...</option>
                                 <option>Interconectado a la Red (On-Grid)</option>
                                 <option>Sistema Aislado (Off-Grid)</option>
                                 <option>Sistema Híbrido</option>
-                                <option>Planta de Emergencia</option>
                                 <option>Se desconoce</option>
                             </select>
+                            <small id="esquemaOperacionValorHistorico" class="app-photo-help" role="status" aria-live="polite" hidden></small>
                         </div>
 
                     </div>
@@ -770,9 +839,263 @@
             titulo.textContent = nombres[tipoSistema] || "Características específicas";
         }
 
+        const modalidadesOperacionVigentes = new Set([
+            "Interconectado a la Red (On-Grid)",
+            "Sistema Aislado (Off-Grid)",
+            "Sistema Híbrido",
+            "Se desconoce"
+        ]);
+        const modalidadOperacionHistorica = "Planta de Emergencia";
+        const camposHistoricosLiberados = new Set();
+
+        function clasificarModalidadOperacion(valor) {
+            const modalidad = valor === null || valor === undefined ? "" : String(valor);
+            if (!modalidad.trim()) return "pendiente";
+            if (modalidadesOperacionVigentes.has(modalidad)) return "vigente";
+            if (modalidad === modalidadOperacionHistorica) return "historica-reconocida";
+            return "no-reconocida";
+        }
+
+        function validarModalidadOperacion() {
+            if (document.getElementById("tieneGeneracion")?.value !== "si") {
+                return { valida: true, estado: "sin-generacion", mensaje: "" };
+            }
+
+            const selector = document.getElementById("esquemaOperacion");
+            const modalidadSeleccionada = selector?.value || "";
+            const modalidadGuardada = window.AEEHState?.getModuleFields("sistema_generacion.html")
+                ?.esquemaOperacion;
+            const modalidad = modalidadSeleccionada || modalidadGuardada || "";
+            const estado = clasificarModalidadOperacion(modalidad);
+
+            if (estado === "vigente" || estado === "historica-reconocida") {
+                return { valida: true, estado, mensaje: "" };
+            }
+            if (estado === "no-reconocida") {
+                return {
+                    valida: false,
+                    estado,
+                    mensaje: "El valor histórico de modalidad se conservó, pero no se reconoce. Seleccione una modalidad vigente para continuar."
+                };
+            }
+            return {
+                valida: false,
+                estado,
+                mensaje: "Seleccione la modalidad de conexión antes de continuar."
+            };
+        }
+
+        function restaurarOpcionesHistoricasSistema() {
+            const camposGuardados = window.AEEHState.getModuleFields("sistema_generacion.html");
+            const selectorEsquema = document.getElementById("esquemaOperacion");
+            const valorEsquema = camposGuardados.esquemaOperacion;
+            const esquemaNoReconocido = valorEsquema !== undefined && valorEsquema !== "" &&
+                !Array.from(selectorEsquema?.options || []).some(opcion => opcion.value === String(valorEsquema));
+            const valoresHistoricos = [
+                {
+                    id: "tipoSistema",
+                    idIndicador: "tipoSistemaValorHistorico",
+                    valor: camposGuardados.tipoSistema,
+                    esHistorico: valor => valor === "emergencia",
+                    etiqueta: "Planta de Emergencia (valor guardado: emergencia)"
+                },
+                {
+                    id: "esquemaOperacion",
+                    idIndicador: "esquemaOperacionValorHistorico",
+                    valor: valorEsquema,
+                    esHistorico: () => esquemaNoReconocido,
+                    etiqueta: valorEsquema === modalidadOperacionHistorica
+                        ? "Planta de Emergencia (modalidad histórica)"
+                        : "Valor histórico de modalidad no reconocido: " + String(valorEsquema)
+                }
+            ];
+
+            valoresHistoricos.forEach(function (campo) {
+                if (camposHistoricosLiberados.has(campo.id)) return;
+                if (!campo.esHistorico(campo.valor)) return;
+
+                const selector = document.getElementById(campo.id);
+                const indicador = document.getElementById(campo.idIndicador);
+                const estado = window.AEEHState;
+                if (!selector || !indicador || !estado?.preserveSelectValue ||
+                    !estado.preserveSelectValue(campo.id, campo.valor)) {
+                    throw new Error("No fue posible preservar el valor histórico de " + campo.id + ".");
+                }
+
+                indicador.textContent = "Valor histórico conservado fuera del selector: " + campo.etiqueta + ".";
+                indicador.hidden = false;
+
+                if (selector.dataset.preservacionHistoricaEnlazada === "true") return;
+
+                function retirarRepresentacionHistorica(evento) {
+                    const seleccion = selector.selectedOptions[0];
+                    if (!seleccion || seleccion.disabled || !seleccion.value) return;
+                    if (!estado.releasePreservedSelectValue(campo.id)) return;
+
+                    camposHistoricosLiberados.add(campo.id);
+                    indicador.hidden = true;
+                    selector.dataset.preservacionHistoricaEnlazada = "false";
+                    selector.removeEventListener("change", retirarRepresentacionHistorica);
+                }
+
+                selector.dataset.preservacionHistoricaEnlazada = "true";
+                selector.addEventListener("change", retirarRepresentacionHistorica);
+            });
+        }
+
         document.addEventListener("DOMContentLoaded", function () {
+            restaurarOpcionesHistoricasSistema();
             mostrarGeneracion();
             mostrarCaracteristicasSistema();
+        });
+
+        document.addEventListener("DOMContentLoaded", function () {
+            const ayudas = [
+                {
+                    boton: document.getElementById("ayudaCapacidadInstaladaBoton"),
+                    tooltip: document.getElementById("ayudaCapacidadInstalada"),
+                    hovering: false,
+                    keyboardFocused: false,
+                    touchPinned: false,
+                    pointerType: null,
+                    closeTimer: null
+                },
+                {
+                    boton: document.getElementById("ayudaEsquemaOperacionBoton"),
+                    tooltip: document.getElementById("ayudaEsquemaOperacion"),
+                    hovering: false,
+                    keyboardFocused: false,
+                    touchPinned: false,
+                    pointerType: null,
+                    closeTimer: null
+                }
+            ];
+
+            function actualizarAyuda(ayuda) {
+                const visible = ayuda.hovering || ayuda.keyboardFocused || ayuda.touchPinned;
+                ayuda.tooltip.hidden = !visible;
+                ayuda.boton.setAttribute("aria-expanded", String(visible));
+            }
+
+            function cancelarCierre(ayuda) {
+                window.clearTimeout(ayuda.closeTimer);
+                ayuda.closeTimer = null;
+            }
+
+            function cerrarAyuda(ayuda) {
+                cancelarCierre(ayuda);
+                ayuda.hovering = false;
+                ayuda.keyboardFocused = false;
+                ayuda.touchPinned = false;
+                actualizarAyuda(ayuda);
+            }
+
+            function abrirAyuda(ayuda, estado) {
+                ayudas.forEach(function (otraAyuda) {
+                    if (otraAyuda !== ayuda) cerrarAyuda(otraAyuda);
+                });
+                if (estado !== "touchPinned") ayuda.touchPinned = false;
+                ayuda[estado] = true;
+                actualizarAyuda(ayuda);
+            }
+
+            function esPunteroHover(event) {
+                return event.pointerType === "mouse" || event.pointerType === "pen";
+            }
+
+            function programarCierreHover(ayuda) {
+                cancelarCierre(ayuda);
+                ayuda.closeTimer = window.setTimeout(function () {
+                    ayuda.hovering = ayuda.boton.matches(":hover") ||
+                        (!ayuda.tooltip.hidden && ayuda.tooltip.matches(":hover"));
+                    actualizarAyuda(ayuda);
+                }, 180);
+            }
+
+            ayudas.forEach(function (ayuda) {
+                ayuda.boton.addEventListener("pointerdown", function (event) {
+                    ayuda.pointerType = event.pointerType;
+                    if (event.pointerType === "touch") {
+                        ayuda.keyboardFocused = false;
+                        ayuda.hovering = false;
+                        actualizarAyuda(ayuda);
+                    }
+                });
+
+                ayuda.boton.addEventListener("pointercancel", function () {
+                    ayuda.pointerType = null;
+                });
+
+                ayuda.boton.addEventListener("pointerenter", function (event) {
+                    if (!esPunteroHover(event)) return;
+                    cancelarCierre(ayuda);
+                    abrirAyuda(ayuda, "hovering");
+                });
+
+                ayuda.boton.addEventListener("pointerleave", function (event) {
+                    if (!esPunteroHover(event)) return;
+                    if (ayuda.tooltip.contains(event.relatedTarget)) return;
+                    programarCierreHover(ayuda);
+                });
+
+                ayuda.tooltip.addEventListener("pointerenter", function (event) {
+                    if (!esPunteroHover(event)) return;
+                    cancelarCierre(ayuda);
+                    abrirAyuda(ayuda, "hovering");
+                });
+
+                ayuda.tooltip.addEventListener("pointerleave", function (event) {
+                    if (!esPunteroHover(event)) return;
+                    if (ayuda.boton.contains(event.relatedTarget)) return;
+                    programarCierreHover(ayuda);
+                });
+
+                ayuda.boton.addEventListener("focus", function () {
+                    if (ayuda.pointerType !== "touch" && ayuda.boton.matches(":focus-visible")) {
+                        abrirAyuda(ayuda, "keyboardFocused");
+                    }
+                });
+
+                ayuda.boton.addEventListener("blur", function (event) {
+                    if (ayuda.tooltip.contains(event.relatedTarget)) return;
+                    ayuda.keyboardFocused = false;
+                    actualizarAyuda(ayuda);
+                });
+
+                ayuda.boton.addEventListener("click", function (event) {
+                    const pointerType = ayuda.pointerType;
+                    ayuda.pointerType = null;
+
+                    if (pointerType === "touch") {
+                        ayudas.forEach(function (otraAyuda) {
+                            if (otraAyuda !== ayuda) cerrarAyuda(otraAyuda);
+                        });
+                        ayuda.hovering = false;
+                        ayuda.keyboardFocused = false;
+                        ayuda.touchPinned = !ayuda.touchPinned;
+                        actualizarAyuda(ayuda);
+                    } else if (event.detail === 0) {
+                        abrirAyuda(ayuda, "keyboardFocused");
+                    }
+                });
+            });
+
+            document.addEventListener("click", function (event) {
+                if (!event.target.closest(".sistema-ayuda-label")) {
+                    ayudas.forEach(function (ayuda) {
+                        ayuda.hovering = false;
+                        ayuda.touchPinned = false;
+                        cancelarCierre(ayuda);
+                        actualizarAyuda(ayuda);
+                    });
+                }
+            });
+
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape") {
+                    ayudas.forEach(cerrarAyuda);
+                }
+            });
         });
 
         function regresar() {
@@ -784,10 +1107,13 @@
         function guardar() {
             const guardado = window.AEEHState?.save() || false;
             const estado = document.getElementById("estadoGuardadoGeneracion");
+            const validacionModalidad = validarModalidadOperacion();
             if (estado) {
                 estado.textContent = !guardado
                     ? "No fue posible conservar la información de generación en esta sesión."
-                    : "Información de generación conservada temporalmente en esta sesión.";
+                    : !validacionModalidad.valida
+                        ? "Borrador guardado; " + validacionModalidad.mensaje
+                        : "Información de generación conservada temporalmente en esta sesión.";
             }
             return guardado;
         }
@@ -797,6 +1123,17 @@
                 alert("No fue posible conservar la información; no se avanzó al siguiente módulo.");
                 return;
             }
+            const validacionModalidad = validarModalidadOperacion();
+            if (!validacionModalidad.valida) {
+                const estado = document.getElementById("estadoGuardadoGeneracion");
+                if (estado) estado.textContent = "Borrador guardado; " + validacionModalidad.mensaje;
+                alert(validacionModalidad.mensaje);
+                if (validacionModalidad.estado === "pendiente") {
+                    document.getElementById("esquemaOperacion")?.focus();
+                }
+                return;
+            }
+            window.AEEHState?.confirmStageCompletion("sistema_generacion.html");
             window.location.href = 'servicios_electricos.html';
 
         }

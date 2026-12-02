@@ -156,6 +156,93 @@
             font-weight: 600;
         }
 
+        .sistema-ayuda-label {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .sistema-ayuda-label label {
+            margin-bottom: 0;
+        }
+
+        .sistema-ayuda-boton {
+            flex: 0 0 auto;
+            border: 0;
+            padding: 2px 4px;
+            background: transparent;
+            color: #1565C0;
+            font-size: 17px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .sistema-ayuda-boton:focus-visible {
+            outline: 2px solid #1565C0;
+            outline-offset: 2px;
+        }
+
+        .sistema-ayuda-tooltip {
+            position: fixed;
+            z-index: 100;
+            width: min(300px, calc(100vw - 32px));
+            max-height: calc(100vh - 32px);
+            overflow-y: auto;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            background: white;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, .20);
+            color: #555;
+            font-size: 13px;
+            font-weight: normal;
+            line-height: 1.5;
+        }
+
+        .sistema-ayuda-tooltip[hidden] {
+            display: none;
+        }
+
+        .ayuda-texto-oculto {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        .periodo-input-ayuda {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .periodo-input-ayuda .sistema-ayuda-label {
+            margin: 0;
+        }
+
+        .periodo-input-ayuda input {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .asociacion-generacion-global legend.sistema-ayuda-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .tabla-linea-base th .sistema-ayuda-label {
+            justify-content: center;
+            margin: 0;
+        }
+
         .campo input {
             padding: 12px;
             border: 1px solid #ccc;
@@ -215,11 +302,14 @@
             background: white;
         }
 
-        .tabla-linea-base th:nth-child(1), .tabla-linea-base td:nth-child(1) { width: 34%; }
+        .tabla-linea-base th:nth-child(1), .tabla-linea-base td:nth-child(1) { width: 30%; }
         .tabla-linea-base th:nth-child(2), .tabla-linea-base td:nth-child(2),
-        .tabla-linea-base th:nth-child(3), .tabla-linea-base td:nth-child(3) { width: 33%; }
+        .tabla-linea-base th:nth-child(3), .tabla-linea-base td:nth-child(3) { width: 18%; }
+        .tabla-linea-base th:nth-child(4), .tabla-linea-base td:nth-child(4) { width: 34%; }
         .tabla-linea-base td:nth-child(2), .tabla-linea-base td:nth-child(3) { vertical-align: middle; }
         .tabla-linea-base td:nth-child(2) input, .tabla-linea-base td:nth-child(3) input { height: 32px; padding: 5px 7px; }
+        .tabla-linea-base-scroll { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+        .tabla-linea-base { min-width: 900px; }
         .periodo-captura { min-width: 0; text-align: left; vertical-align: top !important; }
         .periodo-fechas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
         .periodo-fechas label, .periodo-historico-label { display: block; color: #555; font-size: 10px; line-height: 1.1; margin-bottom: 1px; }
@@ -247,9 +337,20 @@
         .calendario-grid button.dia-seleccionado { background: #701F2F; color: white; font-weight: 700; }
         .periodo-advertencia { display: block; min-height: 0; margin-top: 2px; color: #8a4b00; font-size: 11px; line-height: 1.15; }
         .periodo-historico { margin-top: 6px; padding: 6px; background: #f7f7f7; border-radius: 5px; font-size: 12px; }
+        .recibo-periodo-cell { min-width: 240px; text-align: left; vertical-align: top; }
+        .recibo-periodo-cell input[type="file"] { display: block; width: 100%; max-width: 100%; margin: 4px 0 8px; font-size: 12px; }
+        .recibo-estado { margin: 4px 0; color: #6b555b; font-size: 12px; line-height: 1.35; }
+        .recibo-estado[data-estado="error"] { color: #a12622; }
+        .recibo-estado[data-estado="guardado"] { color: #2E7D32; }
+        .recibo-metadatos { margin: 6px 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+        .recibo-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+        .recibo-acciones .btn, .recibo-acciones a { min-height: 34px; padding: 7px 10px; font-size: 12px; text-decoration: none; }
+        .recibo-archivo-item { margin: 10px 0; padding: 12px; border: 1px solid #d8c6ca; border-radius: 8px; background: #fff; }
+        .recibo-archivo-item h4 { margin: 0 0 6px; color: #701F2F; font-size: 14px; }
         @media (max-width: 700px) {
             .periodo-fechas, .calendario-meses { grid-template-columns: 1fr; }
             .periodo-calendario-panel { position: fixed; left: 16px; right: 16px; top: 20vh; width: auto; max-height: 70vh; overflow: auto; }
+            .tabla-linea-base-scroll { margin-right: -6px; }
         }
 
         .texto-ayuda {
@@ -399,7 +500,18 @@
             color: white;
         }
 
-        .asociacion-generacion {
+        .servicio-acciones {
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 18px;
+        }
+
+        .servicio-acciones .texto-ayuda { margin: 0; }
+        .servicio-acciones .btn { align-self: flex-end; }
+
+        .asociacion-generacion-global {
             margin: 0 0 18px;
             padding: 12px 14px;
             border: 1px solid #d8c6ca;
@@ -407,7 +519,24 @@
             background: #fff8f8;
         }
 
-        .asociacion-generacion label {
+        .asociacion-generacion-global fieldset {
+            margin: 0;
+            padding: 0;
+            border: 0;
+        }
+
+        .asociacion-generacion-global legend {
+            margin-bottom: 8px;
+            color: #4b3439;
+            font-weight: 700;
+        }
+
+        .asociacion-generacion-opciones {
+            display: grid;
+            gap: 8px;
+        }
+
+        .asociacion-generacion-opciones label {
             display: flex;
             align-items: center;
             gap: 9px;
@@ -417,14 +546,14 @@
             cursor: pointer;
         }
 
-        .asociacion-generacion input[type="radio"] {
+        .asociacion-generacion-opciones input[type="radio"] {
             width: 18px;
             height: 18px;
             accent-color: #701F2F;
             flex: 0 0 auto;
         }
 
-        .asociacion-generacion small {
+        .asociacion-generacion-global [role="status"] {
             display: block;
             margin-top: 6px;
             color: #6b555b;
@@ -432,12 +561,14 @@
             line-height: 1.35;
         }
 
-        .asociacion-generacion[data-estado="advertencia"] small,
-        .asociacion-generacion[data-estado="conflicto"] small {
+        .asociacion-generacion-global[data-estado="inactiva"] [role="status"],
+        .asociacion-generacion-global[data-estado="historica-ambigua"] [role="status"],
+        .asociacion-generacion-global[data-estado="conflicto"] [role="status"] {
             color: #8a4b00;
         }
 
-        .asociacion-generacion[data-estado="valida"] small {
+        .asociacion-generacion-global[data-estado="valida"] [role="status"],
+        .asociacion-generacion-global[data-estado="valida-confirmada"] [role="status"] {
             color: #2E7D32;
         }
 
@@ -507,6 +638,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="app.css">
     <script src="app_state.js" defer></script>
+    <script src="recibos_indexeddb.js" defer></script>
     <script src="app_header.js" defer></script>
 </head>
 <meta charset="UTF-8">
@@ -620,14 +752,16 @@
                 <div class="grid">
 
                     <div class="campo">
-
-                        <label>
-
-                            Cantidad de Medidores
-
-                        </label>
-
-                        <input type="number" id="cantidadMedidores" min="1" max="50" value="1">
+                        <div class="sistema-ayuda-label">
+                            <label for="cantidadMedidores">Cantidad de medidores (servicios CFE)</label>
+                            <button id="ayudaCantidadMedidoresBoton" class="sistema-ayuda-boton" type="button"
+                                data-app-state-ignore-click aria-label="Ayuda sobre cantidad de medidores o servicios CFE" aria-expanded="false"
+                                aria-controls="ayudaCantidadMedidores" aria-describedby="ayudaCantidadMedidores">ℹ️</button>
+                            <div id="ayudaCantidadMedidores" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                                Indique el número total de medidores eléctricos (servicios de CFE) con los que cuenta el inmueble. Se generará un formulario independiente para cada servicio eléctrico.
+                            </div>
+                        </div>
+                        <input type="number" id="cantidadMedidores" min="1" max="50" value="1" aria-describedby="ayudaCantidadMedidores">
 
                     </div>
 
@@ -635,7 +769,7 @@
 
                         <label>&nbsp;</label>
 
-                        <button class="btn" style="background:#1565C0;color:white;height:48px;"
+                        <button class="btn btn-accion-principal" style="height:48px;"
                             onclick="generarServicios()">
 
                             Generar Formularios
@@ -648,10 +782,36 @@
 
             </div>
 
+            <div class="card asociacion-generacion-global" id="asociacionGeneracionGlobal" data-estado="" hidden>
+                <h3 id="tituloAsociacionGeneracion">Sistema de generación interconectado</h3>
+                <p id="descripcionAsociacionGeneracion">Indique cuál servicio eléctrico está conectado al sistema de generación.</p>
+                <fieldset aria-describedby="ayudaAsociacionGeneracion">
+                    <legend id="preguntaAsociacionGeneracion" class="sistema-ayuda-label">
+                        <span id="textoPreguntaAsociacionGeneracion">¿A cuál servicio eléctrico está conectado?</span>
+                        <button id="ayudaAsociacionGeneracionBoton" class="sistema-ayuda-boton" type="button"
+                            data-app-state-ignore-click aria-label="Ayuda sobre asociación del sistema de generación" aria-expanded="false"
+                            aria-controls="ayudaAsociacionGeneracion" aria-describedby="ayudaAsociacionGeneracion">ℹ️</button>
+                    </legend>
+                    <div id="ayudaAsociacionGeneracion" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                        Indique cuál servicio eléctrico está conectado al sistema de generación.
+                    </div>
+                    <div class="asociacion-generacion-opciones" id="opcionesAsociacionGeneracion"></div>
+                </fieldset>
+                <p id="estadoAsociacionGeneracionGlobal" role="status" aria-live="polite"></p>
+            </div>
+
             <!-- FORMULARIOS DINÁMICOS -->
 
             <div id="contenedorServicios">
 
+            </div>
+
+            <div class="card" id="panelRecibosArchivados" hidden>
+                <h3>Recibos conservados</h3>
+                <p class="texto-ayuda">
+                    Se muestran recibos de servicios o periodos inactivos de esta sesión. Permanecen vinculados a sus identidades originales y no se reasignan automáticamente.
+                </p>
+                <div id="listaRecibosArchivados"></div>
             </div>
 
             <div class="card" id="resultadosServicios" hidden>
@@ -665,22 +825,22 @@
                 <div class="grid">
 
                     <div class="campo">
-                        <label>Consumo anual (total)</label>
+                        <label for="resultadoConsumoAnual">Consumo anual total (kWh)</label>
                         <input id="resultadoConsumoAnual" class="readonly" readonly value="Pendiente">
                     </div>
 
                     <div class="campo">
-                        <label>Consumo promedio anual</label>
+                        <label for="resultadoConsumoPromedio">Consumo promedio anual (kWh/año)</label>
                         <input id="resultadoConsumoPromedio" class="readonly" readonly value="Pendiente">
                     </div>
 
                     <div class="campo">
-                        <label>Facturación anual</label>
+                        <label for="resultadoFacturacionAnual">Facturación anual ($, pesos)</label>
                         <input id="resultadoFacturacionAnual" class="readonly" readonly value="Pendiente">
                     </div>
 
                     <div class="campo">
-                        <label>Facturación promedio anual</label>
+                        <label for="resultadoFacturacionPromedio">Facturación promedio anual ($/año, pesos/año)</label>
                         <input id="resultadoFacturacionPromedio" class="readonly" readonly value="Pendiente">
                     </div>
 
@@ -690,7 +850,7 @@
                     </div>
 
                     <div class="campo">
-                        <label>Capacidad de generación</label>
+                        <label for="resultadoCapacidadGeneracion">Capacidad de generación (kW)</label>
                         <input id="resultadoCapacidadGeneracion" class="readonly" readonly value="Pendiente">
                     </div>
 
@@ -699,44 +859,6 @@
             </div>
 
             <!-- RESUMEN -->
-
-            <div class="card" id="resumenServicios">
-
-                <h3>
-
-                    Resumen del Inmueble
-
-                </h3>
-
-                <div class="grid">
-
-                    <div class="campo">
-
-                        <label>
-
-                            Medidores registrados
-
-                        </label>
-
-                        <input id="totalServicios" class="readonly" readonly value="0">
-
-                    </div>
-
-                    <div class="campo">
-
-                        <label>
-
-                            Estado de captura
-
-                        </label>
-
-                        <input id="estadoServicios" class="readonly" readonly value="Pendiente">
-
-                    </div>
-
-                </div>
-
-            </div>
 
             <!-- BOTONES -->
 
@@ -774,6 +896,102 @@
     <script>
 
         /* GENERAR FORMULARIOS DINÁMICOS DE SERVICIOS ELÉCTRICOS */
+
+        let recibosEnProceso = 0;
+        const urlsRecibosTemporales = new Set();
+        const uuidValido = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+        function crearIdentificadorPeriodo() {
+            if (window.AEEHReceipts?.createId) return window.AEEHReceipts.createId();
+            throw new Error("No fue posible crear una identidad persistente para el periodo.");
+        }
+
+        function obtenerMapaIdsPeriodos() {
+            const guardado = window.AEEHState?.getModuleData(
+                "servicios_electricos.html",
+                "periodIdsByService"
+            );
+            const porServicio = guardado?.byService && typeof guardado.byService === "object"
+                ? guardado.byService
+                : {};
+            return {
+                version: 1,
+                byService: Object.fromEntries(
+                    Object.entries(porServicio).map(([serviceId, ids]) => [
+                        serviceId,
+                        Array.isArray(ids) ? ids.slice() : []
+                    ])
+                )
+            };
+        }
+
+        function persistirMapaIdsPeriodos(serviceId, periodIds) {
+            if (!serviceId || !window.AEEHState) return false;
+            const mapa = obtenerMapaIdsPeriodos();
+            mapa.byService[serviceId] = periodIds.slice();
+            return window.AEEHState.setModuleData(
+                "servicios_electricos.html",
+                "periodIdsByService",
+                mapa
+            );
+        }
+
+        function obtenerIdsPeriodosServicio(serviceId, cantidad) {
+            if (!serviceId) return { ids: [], guardado: false };
+            const mapa = obtenerMapaIdsPeriodos();
+            const idsExistentes = mapa.byService[serviceId] || [];
+            const ids = idsExistentes.filter(id => uuidValido.test(String(id)));
+            while (ids.length < cantidad) ids.push(crearIdentificadorPeriodo());
+            mapa.byService[serviceId] = ids;
+            const guardado = Boolean(window.AEEHState?.setModuleData(
+                "servicios_electricos.html",
+                "periodIdsByService",
+                mapa
+            ));
+            return { ids: ids.slice(0, cantidad), guardado };
+        }
+
+        function formatearTamanoArchivo(sizeBytes) {
+            if (sizeBytes < 1024 * 1024) return `${Math.max(1, Math.round(sizeBytes / 1024))} KB`;
+            return `${(sizeBytes / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        function etiquetaFormatoRecibo(mimeType) {
+            return {
+                "application/pdf": "PDF",
+                "image/jpeg": "JPG",
+                "image/png": "PNG"
+            }[mimeType] || "Formato desconocido";
+        }
+
+        function actualizarEstadoRecibo(elemento, mensaje, estado = "") {
+            if (!elemento) return;
+            elemento.textContent = mensaje;
+            elemento.dataset.estado = estado;
+        }
+
+        function liberarUrlsRecibos() {
+            urlsRecibosTemporales.forEach(url => URL.revokeObjectURL(url));
+            urlsRecibosTemporales.clear();
+        }
+
+        function limpiarEnlacesRecibo() {
+            document.querySelectorAll("[data-recibo-fallback]").forEach(link => {
+                if (link.href.startsWith("blob:")) {
+                    URL.revokeObjectURL(link.href);
+                    urlsRecibosTemporales.delete(link.href);
+                }
+                link.remove();
+            });
+        }
+
+        function obtenerEtiquetaPeriodo(servicioIndex, numeroPeriodo) {
+            const inicio = document.getElementById(`fechaInicio_${servicioIndex}_${numeroPeriodo}`)?.value || "";
+            const fin = document.getElementById(`fechaFin_${servicioIndex}_${numeroPeriodo}`)?.value || "";
+            if (inicio && fin) return `${inicio} al ${fin}`;
+            const historico = document.getElementById(`periodo_${servicioIndex}_${numeroPeriodo}`)?.value?.trim();
+            return historico || `Registro ${numeroPeriodo}`;
+        }
 
         function formatearNumero(valor) {
             const numero = Number(valor);
@@ -1016,21 +1234,69 @@
 
         const tarifaVigentePorServicio = {};
 
+        function normalizarIdentidadServicioGeneracion(valor) {
+            return String(valor ?? "").trim();
+        }
+
+        // activeByIndex is canonical; DOM and saved form values are checked copies.
         function obtenerDirectorioServiciosGeneracion() {
             const campos = window.AEEHState?.getModuleFields("servicios_electricos.html") || {};
             const identidades = window.AEEHState?.getModuleData(
                 "servicios_electricos.html",
                 "identidadesServicios"
             ) || {};
-            const cantidad = Math.max(0, Number.parseInt(campos.cantidadMedidores, 10) || 0);
-            return Array.from({ length: cantidad }, (_, indice) => {
+            const cantidadEnPantalla = document.querySelectorAll("#contenedorServicios .acordeon").length;
+            const cantidad = cantidadEnPantalla ||
+                Math.max(0, Number.parseInt(campos.cantidadMedidores, 10) || 0);
+            const errores = [];
+            const vistos = new Map();
+            if (!identidades.activeByIndex || typeof identidades.activeByIndex !== "object" || Array.isArray(identidades.activeByIndex)) {
+                errores.push("El directorio de identidades tiene un formato invalido.");
+            }
+            const activeCount = Number.parseInt(identidades.activeCount, 10);
+            if (!Number.isInteger(activeCount) || activeCount !== cantidad) {
+                errores.push("La cantidad activa no coincide con el directorio de identidades.");
+            }
+            const cantidadSeleccionada = Number.parseInt(document.getElementById("cantidadMedidores")?.value, 10);
+            if (Number.isInteger(cantidadSeleccionada) && cantidadSeleccionada !== cantidad) {
+                errores.push("Genere los formularios para actualizar la cantidad de servicios antes de asociar la generacion.");
+            }
+            const servicios = Array.from({ length: cantidad }, (_, indice) => {
                 const index = indice + 1;
+                const clave = "servicioIdentidad_" + index;
+                const serviceId = normalizarIdentidadServicioGeneracion(identidades.activeByIndex?.[index]);
+                const valorPersistido = normalizarIdentidadServicioGeneracion(campos[clave]);
+                const controlIdentidad = document.getElementById(clave);
+                const valorFormulario = normalizarIdentidadServicioGeneracion(controlIdentidad?.value);
+
+                if (!serviceId) {
+                    errores.push(`Servicio ${index}: falta la identidad activa del directorio.`);
+                } else if (vistos.has(serviceId)) {
+                    errores.push(`Servicios ${vistos.get(serviceId)} y ${index}: el directorio contiene la misma identidad.`);
+                } else {
+                    vistos.set(serviceId, index);
+                }
+                if (controlIdentidad && !valorFormulario) {
+                    errores.push(`Servicio ${index}: el campo de identidad esta vacio.`);
+                } else if (valorFormulario && serviceId && valorFormulario !== serviceId) {
+                    errores.push(`Servicio ${index}: el campo de identidad no coincide con el directorio.`);
+                }
+                if (Object.prototype.hasOwnProperty.call(campos, clave) && !valorPersistido) {
+                    errores.push(`Servicio ${index}: la identidad persistida esta vacia.`);
+                } else if (valorPersistido && serviceId && valorPersistido !== serviceId) {
+                    errores.push(`Servicio ${index}: la identidad persistida no coincide con el directorio.`);
+                }
+
                 return {
                     index,
-                    serviceId: String(campos[`servicioIdentidad_${index}`] || identidades.activeByIndex?.[index] || "").trim(),
-                    numero: String(campos[`servicio_${index}`] || "").trim()
+                    serviceId,
+                    numero: String(
+                        document.getElementById("servicio_" + index)?.value ||
+                        campos["servicio_" + index] || ""
+                    ).trim()
                 };
-            }).filter(servicio => servicio.serviceId);
+            });
+            return { servicios, errores, identidades };
         }
 
         function leerAsociacionGeneracion() {
@@ -1040,9 +1306,37 @@
             ) || {};
         }
 
+        let errorPersistirAsociacionAutomatica = false;
+
+        const modalidadesConAsociacionGeneracion = new Set([
+            "Interconectado a la Red (On-Grid)",
+            "Sistema Híbrido"
+        ]);
+        const modalidadesSinAsociacionGeneracion = new Set([
+            "Sistema Aislado (Off-Grid)",
+            "Planta de Emergencia"
+        ]);
+
+        function estadoModalidadAsociacionGeneracion(generacion) {
+            if (generacion.tieneGeneracion !== "si") return "sin-generacion";
+            const modalidad = String(generacion.esquemaOperacion ?? "");
+            if (!modalidad.trim()) return "modalidad-pendiente";
+            if (modalidad === "Se desconoce") return "modalidad-desconocida";
+            if (modalidadesConAsociacionGeneracion.has(modalidad)) {
+                return "requiere-asociacion";
+            }
+            if (modalidadesSinAsociacionGeneracion.has(modalidad)) return "no-requerida";
+            return "modalidad-no-reconocida";
+        }
+
+        function modalidadRequiereAsociacionGeneracion(generacion) {
+            return estadoModalidadAsociacionGeneracion(generacion) === "requiere-asociacion";
+        }
+
         function resolverAsociacionGeneracion() {
             const generacion = window.AEEHState?.getModuleFields("sistema_generacion.html") || {};
-            const servicios = obtenerDirectorioServiciosGeneracion();
+            const directorio = obtenerDirectorioServiciosGeneracion();
+            const servicios = directorio.servicios;
             const asociacion = leerAsociacionGeneracion();
             const serviceIdNuevo = String(asociacion.serviceId || "").trim();
             const indiceHistorico = Number.parseInt(generacion.servicioGeneracion, 10);
@@ -1051,8 +1345,30 @@
                 : null;
             const tieneHistorico = String(generacion.servicioGeneracion || "").trim() !== "";
 
-            if (generacion.tieneGeneracion !== "si") {
+            const estadoModalidad = estadoModalidadAsociacionGeneracion(generacion);
+            if (estadoModalidad === "sin-generacion") {
                 return { estado: "sin-generacion", serviceId: "", servicio: null, servicios };
+            }
+            if (estadoModalidad === "modalidad-pendiente") {
+                return { estado: "modalidad-pendiente", serviceId: "", servicio: null, servicios };
+            }
+            if (estadoModalidad === "modalidad-desconocida") {
+                return { estado: "modalidad-desconocida", serviceId: "", servicio: null, servicios };
+            }
+            if (estadoModalidad === "modalidad-no-reconocida") {
+                return { estado: "modalidad-no-reconocida", serviceId: "", servicio: null, servicios };
+            }
+            if (estadoModalidad === "no-requerida") {
+                return { estado: "no-requerida", serviceId: "", servicio: null, servicios };
+            }
+            if (directorio.errores.length) {
+                return { estado: "identidades-invalidas", serviceId: "", servicio: null, servicios, errores: directorio.errores };
+            }
+            if (asociacion.requiereRevisionIdentidad === true) {
+                return { estado: "revision-identidades", serviceId: "", servicio: null, servicioHistorico, servicios };
+            }
+            if (!servicios.length) {
+                return { estado: "sin-servicios", serviceId: "", servicio: null, servicios };
             }
             if (!serviceIdNuevo && !tieneHistorico) {
                 return { estado: "ausente", serviceId: "", servicio: null, servicios };
@@ -1091,82 +1407,208 @@
             };
         }
 
-        function textoEstadoAsociacionGeneracion(resolucion, servicio) {
-            if (resolucion.estado === "sin-generacion") return "";
-            if (resolucion.estado === "ausente") return "Seleccione este servicio si corresponde al sistema de generación.";
-            if (resolucion.estado === "inactiva") return "La asociación guardada apunta a un servicio que ya no está activo. Revise y seleccione un servicio; no se reasignó automáticamente.";
-            if (resolucion.estado === "conflicto") return "Existe una asociación nueva y otra histórica diferente. Seleccione este servicio nuevamente para confirmar la asociación nueva; el valor histórico se conservará.";
-            if (resolucion.estado === "historica-ambigua") return `La asociación histórica al Servicio ${resolucion.indiceHistorico ?? "desconocido"} no puede resolverse con seguridad. Seleccione este servicio para confirmar una asociación nueva.`;
-            if (resolucion.estado === "historica-segura") return "Asociación histórica compatible con el único servicio actual. Seleccione este control para confirmarla como asociación nueva.";
-            if (resolucion.servicio?.serviceId === servicio.serviceId) return resolucion.estado === "valida-confirmada"
-                ? "Asociación nueva confirmada; el valor histórico se conserva."
-                : "Este es el servicio asociado al sistema de generación.";
+        function textoEstadoAsociacionGeneracion(resolucion) {
+            if (resolucion.estado === "modalidad-pendiente") {
+                return "La modalidad de conexión está pendiente. Revísela en Sistema de Generación antes de finalizar el registro.";
+            }
+            if (resolucion.estado === "modalidad-desconocida") {
+                return "La modalidad se indicó como desconocida; no se requiere asociar el sistema a un servicio.";
+            }
+            if (resolucion.estado === "modalidad-no-reconocida") {
+                return "El valor histórico de modalidad se conservó, pero no se reconoce. Revíselo en Sistema de Generación antes de finalizar el registro.";
+            }
+            if (resolucion.estado === "sin-servicios") return "No se encontraron servicios eléctricos activos para asociar.";
+            if (resolucion.estado === "identidades-invalidas") {
+                return "No se puede confirmar la asociación porque hay identidades vacias, duplicadas o discrepantes. " +
+                    (resolucion.errores || []).join(" ");
+            }
+            if (resolucion.estado === "revision-identidades") {
+                return "Se detecto una diferencia entre el formulario y el directorio. Revise las identidades y seleccione de nuevo el servicio asociado.";
+            }
+            if (resolucion.estado === "ausente") return "Seleccione el servicio eléctrico conectado al sistema de generación.";
+            if (resolucion.estado === "inactiva") return "La asociación guardada apunta a un servicio inactivo. Seleccione un servicio para resolverla; no se reasignó automáticamente.";
+            if (resolucion.estado === "conflicto") return "La selección actual difiere de la asociación histórica. Seleccione un servicio para confirmar la nueva asociación.";
+            if (resolucion.estado === "historica-ambigua") {
+                const indice = Number.isInteger(resolucion.indiceHistorico) ? "Servicio " + resolucion.indiceHistorico : "un servicio";
+                return "La asociación histórica a " + indice + " no puede resolverse con seguridad. Seleccione el servicio correcto.";
+            }
+            if (resolucion.estado === "historica-segura") return "La asociación histórica corresponde al único servicio actual.";
+            if (resolucion.servicio) return "Sistema asociado al Servicio eléctrico " + resolucion.servicio.index + ".";
             return "";
         }
 
         function renderizarAsociacionGeneracion() {
-            const controles = Array.from(document.querySelectorAll("[data-service-association]"));
-            const bloques = Array.from(document.querySelectorAll(".asociacion-generacion"));
+            const panel = document.getElementById("asociacionGeneracionGlobal");
+            const fieldset = panel?.querySelector("fieldset");
+            const titulo = document.getElementById("tituloAsociacionGeneracion");
+            const descripcion = document.getElementById("descripcionAsociacionGeneracion");
+            const legend = document.getElementById("preguntaAsociacionGeneracion");
+            const textoPregunta = document.getElementById("textoPreguntaAsociacionGeneracion");
+            const opciones = document.getElementById("opcionesAsociacionGeneracion");
+            const estado = document.getElementById("estadoAsociacionGeneracionGlobal");
+            if (!panel || !fieldset || !titulo || !descripcion || !legend || !textoPregunta || !opciones || !estado) return;
+
             const resolucion = resolverAsociacionGeneracion();
-            const mostrar = resolucion.estado !== "sin-generacion" && resolucion.servicios.length > 0;
+            const modalidadNoReconocida = resolucion.estado === "modalidad-no-reconocida";
+            const modalidadPendiente = resolucion.estado === "modalidad-pendiente" || modalidadNoReconocida;
+            const modalidadDesconocida = resolucion.estado === "modalidad-desconocida";
+            const requiere = !["sin-generacion", "no-requerida", "modalidad-pendiente", "modalidad-no-reconocida", "modalidad-desconocida"]
+                .includes(resolucion.estado);
+            const necesitaResolucion = [
+                "ausente", "inactiva", "conflicto", "historica-ambigua", "sin-servicios",
+                "identidades-invalidas", "revision-identidades"
+            ].includes(resolucion.estado);
+            const mostrar = modalidadPendiente || modalidadDesconocida || (requiere &&
+                (resolucion.servicios.length > 1 || necesitaResolucion || errorPersistirAsociacionAutomatica));
 
-            bloques.forEach(bloque => {
-                const servicio = resolucion.servicios.find(item => item.serviceId === bloque.querySelector("[data-service-association]")?.dataset.serviceId);
-                const small = bloque.querySelector("small");
-                bloque.hidden = !mostrar;
-                bloque.dataset.estado = resolucion.estado;
-                if (small) small.textContent = servicio ? textoEstadoAsociacionGeneracion(resolucion, servicio) : "";
-            });
-
-            controles.forEach(control => {
-                const serviceId = String(control.dataset.serviceId || "");
-                control.disabled = !mostrar;
-                control.checked = mostrar && resolucion.estado !== "conflicto" && resolucion.estado !== "historica-ambigua" && resolucion.estado !== "inactiva" && resolucion.serviceId === serviceId && resolucion.estado !== "historica-segura";
-            });
-
-            if (resolucion.estado === "sin-generacion") return;
-            if (!resolucion.servicios.length) {
-                document.querySelectorAll(".asociacion-generacion small").forEach(small => {
-                    small.textContent = "No hay servicios eléctricos activos para asociar la generación.";
-                });
+            panel.hidden = !mostrar;
+            panel.dataset.estado = resolucion.estado;
+            opciones.replaceChildren();
+            if (!mostrar) {
+                titulo.textContent = "Sistema de generación interconectado";
+                descripcion.textContent = "Indique cuál servicio eléctrico está conectado al sistema de generación.";
+                fieldset.hidden = false;
+                estado.textContent = "";
+                return;
             }
+
+            if (modalidadPendiente || modalidadDesconocida) {
+                titulo.textContent = modalidadNoReconocida
+                    ? "Modalidad histórica por revisar"
+                    : modalidadPendiente
+                        ? "Modalidad de conexión pendiente"
+                        : "Modalidad de conexión no determinada";
+                descripcion.textContent = modalidadNoReconocida
+                    ? "Revise el valor histórico en Sistema de Generación y seleccione una modalidad vigente antes de finalizar."
+                    : modalidadPendiente
+                        ? "Complete o revise la modalidad en Sistema de Generación antes de finalizar el registro."
+                        : "La modalidad se registró como desconocida; no se solicita asociar el sistema a un servicio eléctrico.";
+                fieldset.hidden = true;
+                estado.textContent = textoEstadoAsociacionGeneracion(resolucion);
+                return;
+            }
+
+            titulo.textContent = "Sistema de generación interconectado";
+            descripcion.textContent = "Indique cuál servicio eléctrico está conectado al sistema de generación.";
+
+            textoPregunta.textContent = resolucion.servicios.length > 1
+                ? "¿A cuál servicio eléctrico está conectado?"
+                : "Confirme el servicio eléctrico asociado al sistema de generación.";
+            fieldset.hidden = resolucion.servicios.length === 0 || resolucion.estado === "identidades-invalidas";
+            (resolucion.estado === "identidades-invalidas" ? [] : resolucion.servicios).forEach(servicio => {
+                const label = document.createElement("label");
+                const control = document.createElement("input");
+                const identificador = "asociarGeneracion_" + servicio.index;
+                control.type = "radio";
+                control.id = identificador;
+                control.name = "asociacionGeneracionServicio";
+                control.value = servicio.serviceId;
+                control.dataset.serviceId = servicio.serviceId;
+                control.dataset.serviceAssociation = "";
+                control.dataset.appStateIgnore = "";
+                control.checked = ["valida", "valida-confirmada"].includes(resolucion.estado) &&
+                    resolucion.serviceId === servicio.serviceId;
+                control.addEventListener("change", () => {
+                    if (control.checked) seleccionarAsociacionGeneracion(control.dataset.serviceId);
+                });
+                const descripcion = document.createElement("span");
+                const numeroCfe = servicio.numero ? " (CFE " + servicio.numero + ")" : "";
+                descripcion.textContent = "Servicio eléctrico " + servicio.index + numeroCfe;
+                label.htmlFor = identificador;
+                label.append(control, descripcion);
+                opciones.appendChild(label);
+            });
+
+            estado.textContent = errorPersistirAsociacionAutomatica
+                ? "No se pudo guardar la asociación automática. Confirme el servicio para volver a intentarlo."
+                : textoEstadoAsociacionGeneracion(resolucion);
+        }
+
+        function sincronizarAsociacionGeneracionAutomatica() {
+            errorPersistirAsociacionAutomatica = false;
+            const resolucion = resolverAsociacionGeneracion();
+            if (["no-requerida", "sin-generacion", "modalidad-pendiente", "modalidad-no-reconocida", "modalidad-desconocida"]
+                .includes(resolucion.estado) ||
+                resolucion.servicios.length !== 1) return true;
+            if (["valida", "valida-confirmada"].includes(resolucion.estado)) return true;
+            if (!["ausente", "historica-segura"].includes(resolucion.estado)) return true;
+
+            const servicio = resolucion.servicio || resolucion.servicios[0];
+            const anterior = leerAsociacionGeneracion();
+            const indiceHistorico = Number.parseInt(
+                window.AEEHState?.getModuleFields("sistema_generacion.html")?.servicioGeneracion,
+                10
+            );
+            const nueva = {
+                ...anterior,
+                version: 1,
+                serviceId: servicio.serviceId
+            };
+            if (Number.isInteger(indiceHistorico)) nueva.indiceHistorico = indiceHistorico;
+            if (!window.AEEHState?.setModuleData("servicios_electricos.html", "asociacionGeneracion", nueva) ||
+                !window.AEEHState.save()) {
+                errorPersistirAsociacionAutomatica = true;
+                return false;
+            }
+            return true;
         }
 
         function seleccionarAsociacionGeneracion(serviceId) {
-            if (!serviceId || resolverAsociacionGeneracion().estado === "sin-generacion") return;
+            const generacion = window.AEEHState?.getModuleFields("sistema_generacion.html") || {};
+            if (!modalidadRequiereAsociacionGeneracion(generacion)) return false;
+            const directorio = obtenerDirectorioServiciosGeneracion();
+            if (directorio.errores.length) return false;
+            const servicioSeleccionado = directorio.servicios.find(servicio => servicio.serviceId === serviceId);
+            if (!serviceId || !servicioSeleccionado) return false;
+
             const anterior = leerAsociacionGeneracion();
-            const historico = window.AEEHState?.getModuleFields("sistema_generacion.html") || {};
-            const indiceHistorico = Number.parseInt(historico.servicioGeneracion, 10);
+            const indiceHistorico = Number.parseInt(generacion.servicioGeneracion, 10);
             const resolucion = resolverAsociacionGeneracion();
             const servicioHistorico = resolucion.servicioHistorico;
-            const resolucionHistorica = servicioHistorico && servicioHistorico.serviceId !== serviceId ? "nueva" : anterior.resolucionHistorica;
-            window.AEEHState?.setModuleData("servicios_electricos.html", "asociacionGeneracion", {
+            const resolucionHistorica = servicioHistorico && servicioHistorico.serviceId !== serviceId
+                ? "nueva"
+                : anterior.resolucionHistorica;
+            errorPersistirAsociacionAutomatica = false;
+            const guardado = window.AEEHState?.setModuleData("servicios_electricos.html", "asociacionGeneracion", {
                 version: 1,
                 serviceId,
                 resolucionHistorica: resolucionHistorica || undefined,
                 indiceHistorico: Number.isInteger(indiceHistorico) ? indiceHistorico : undefined
-            });
-            window.AEEHState?.save();
+            }) && window.AEEHState.save();
+            if (!guardado) errorPersistirAsociacionAutomatica = true;
             renderizarAsociacionGeneracion();
             actualizarResultados();
             validarServicios();
+            return Boolean(guardado);
         }
 
-        function inicializarAsociacionGeneracion() {
-            const controles = document.querySelectorAll("[data-service-association]");
-            controles.forEach(control => {
-                const servicioIndex = control.id.replace("asociarGeneracion_", "");
-                const identidad = document.getElementById(`servicioIdentidad_${servicioIndex}`);
-                control.dataset.serviceId = identidad?.value || "";
-                control.addEventListener("change", () => seleccionarAsociacionGeneracion(control.dataset.serviceId));
-            });
+        function validarAsociacionGeneracion() {
+            const resolucion = resolverAsociacionGeneracion();
+            if (["sin-generacion", "no-requerida", "modalidad-desconocida"]
+                .includes(resolucion.estado)) return true;
+            if (!errorPersistirAsociacionAutomatica &&
+                ["valida", "valida-confirmada", "historica-segura"].includes(resolucion.estado)) return true;
+            const estado = document.getElementById("estadoAsociacionGeneracionGlobal");
+            if (estado) {
+                estado.textContent = errorPersistirAsociacionAutomatica
+                    ? "No se pudo guardar la asociación. Seleccione el servicio de nuevo antes de continuar."
+                    : resolucion.estado === "sin-servicios"
+                        ? "Genere los servicios eléctricos antes de asociar el sistema de generación."
+                        : textoEstadoAsociacionGeneracion(resolucion);
+            }
             renderizarAsociacionGeneracion();
+            document.getElementById("asociacionGeneracionGlobal")?.scrollIntoView({ block: "center" });
+            document.querySelector("#opcionesAsociacionGeneracion input")?.focus();
+            return false;
         }
 
         function generarServicios() {
-
+            if (recibosEnProceso) {
+                const estado = document.getElementById("estadoGuardadoServicios");
+                if (estado) estado.textContent = "Espere a que termine la operación del recibo antes de regenerar los formularios.";
+                return;
+            }
             const cantidad = parseInt(document.getElementById("cantidadMedidores").value);
-            const teniaEstado = window.AEEHState?.hasSavedState() || false;
 
             if (isNaN(cantidad) || cantidad < 1) {
 
@@ -1184,6 +1626,71 @@
             ) || { version: 1, activeCount: 0, activeByIndex: {}, known: {} };
             const cantidadAnterior = Math.max(0, Number.parseInt(identidadGuardada.activeCount, 10) || 0);
             const redujoServicios = cantidad < cantidadAnterior;
+            const referenciasIdentidad = {};
+            const erroresIdentidad = [];
+            if (cantidadAnterior > 0 && (!identidadGuardada.activeByIndex ||
+                typeof identidadGuardada.activeByIndex !== "object" || Array.isArray(identidadGuardada.activeByIndex))) {
+                erroresIdentidad.push("El directorio de identidades tiene un formato invalido.");
+            }
+            let requiereRevisionIdentidad = false;
+            const identidadesActivasVistas = new Map();
+            const cantidadAnteriorConservada = Math.min(cantidad, cantidadAnterior);
+
+            for (let index = 1; index <= Math.max(cantidad, cantidadAnterior); index++) {
+                const clave = `servicioIdentidad_${index}`;
+                const controlPrevio = document.getElementById(clave);
+                referenciasIdentidad[index] = {
+                    directorio: normalizarIdentidadServicioGeneracion(identidadGuardada.activeByIndex?.[index]),
+                    persistida: normalizarIdentidadServicioGeneracion(estadoGuardado[clave]),
+                    tienePersistida: Object.prototype.hasOwnProperty.call(estadoGuardado, clave),
+                    formulario: normalizarIdentidadServicioGeneracion(controlPrevio?.value),
+                    tieneFormulario: Boolean(controlPrevio)
+                };
+
+                if (index <= cantidadAnteriorConservada) {
+                    const referencia = referenciasIdentidad[index];
+                    if (!referencia.directorio) {
+                        erroresIdentidad.push(`Servicio ${index}: falta una identidad en el directorio activo.`);
+                        continue;
+                    }
+                    if (identidadesActivasVistas.has(referencia.directorio)) {
+                        erroresIdentidad.push(`Servicios ${identidadesActivasVistas.get(referencia.directorio)} y ${index}: el directorio repite una identidad.`);
+                    } else {
+                        identidadesActivasVistas.set(referencia.directorio, index);
+                    }
+                    if ((referencia.tienePersistida && referencia.persistida !== referencia.directorio) ||
+                        (referencia.tieneFormulario && referencia.formulario !== referencia.directorio)) {
+                        requiereRevisionIdentidad = true;
+                    }
+                } else if (index <= cantidad && (
+                    referenciasIdentidad[index].directorio ||
+                    referenciasIdentidad[index].persistida ||
+                    referenciasIdentidad[index].formulario
+                )) {
+                    // An index beyond the previous active count is a new service; never revive its old identity.
+                    requiereRevisionIdentidad = true;
+                }
+            }
+
+            if (erroresIdentidad.length) {
+                const estado = document.getElementById("estadoGuardadoServicios");
+                if (estado) estado.textContent = "No se regeneraron los formularios: " + erroresIdentidad.join(" ");
+                renderizarAsociacionGeneracion();
+                return;
+            }
+            if (requiereRevisionIdentidad && window.AEEHState) {
+                const asociacionAnterior = leerAsociacionGeneracion();
+                if (!window.AEEHState.setModuleData(
+                    "servicios_electricos.html",
+                    "asociacionGeneracion",
+                    { ...asociacionAnterior, requiereRevisionIdentidad: true }
+                )) {
+                    const estado = document.getElementById("estadoGuardadoServicios");
+                    if (estado) estado.textContent = "No se regeneraron los formularios: no se pudo guardar la revision de identidad.";
+                    renderizarAsociacionGeneracion();
+                    return;
+                }
+            }
 
             contenedor.innerHTML = "";
 
@@ -1209,7 +1716,7 @@
 
         </span>
 
-<span class="badge-servicio badge-pendiente">
+<span id="estadoServicio_${i}" class="badge-servicio badge-pendiente" role="status" aria-live="polite">
 
     Pendiente
 
@@ -1223,39 +1730,38 @@
 
             <input type="text" id="servicioIdentidad_${i}" data-app-state readonly style="display:none;">
 
-            <div class="asociacion-generacion" id="asociacionGeneracion_${i}" data-estado="" hidden>
-                <label for="asociarGeneracion_${i}">
-                    <input type="radio" id="asociarGeneracion_${i}" name="asociacionGeneracionServicio" value="" data-service-association data-app-state-ignore>
-                    ¿A cuál servicio eléctrico está conectado?
-                </label>
-                <small id="estadoAsociacionGeneracion_${i}" role="status" aria-live="polite"></small>
-            </div>
-
             <div class="grid">
 
                 <div class="campo">
-
-                    <label>
-
-                        Número de Servicio CFE
-
-                    </label>
+                    <div class="sistema-ayuda-label">
+                        <label for="servicio_${i}">Número de Servicio CFE</label>
+                        <button id="ayudaServicio_${i}Boton" class="sistema-ayuda-boton" type="button"
+                            data-app-state-ignore-click aria-label="Ayuda sobre Número de Servicio CFE del servicio ${i}" aria-expanded="false"
+                            aria-controls="ayudaServicio_${i}" aria-describedby="ayudaServicio_${i}">ℹ️</button>
+                        <div id="ayudaServicio_${i}" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                            Capture el Número de Servicio CFE correspondiente a este servicio eléctrico.
+                        </div>
+                    </div>
 
                     <input
                         type="text"
-                        id="servicio_${i}">
+                        id="servicio_${i}"
+                        aria-describedby="ayudaServicio_${i}">
 
                 </div>
 
                 <div class="campo">
+                    <div class="sistema-ayuda-label">
+                        <label for="tarifa_${i}">Tarifa</label>
+                        <button id="ayudaTarifa_${i}Boton" class="sistema-ayuda-boton" type="button"
+                            data-app-state-ignore-click aria-label="Ayuda sobre tarifa del servicio ${i}" aria-expanded="false"
+                            aria-controls="ayudaTarifa_${i}" aria-describedby="ayudaTarifa_${i}">ℹ️</button>
+                        <div id="ayudaTarifa_${i}" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                            Seleccione la tarifa correspondiente a este servicio. Opciones: 1, 1A, 1B, PDBT, GDBT, GDMTO, GDMTH, DIST, DIT y DAC.
+                        </div>
+                    </div>
 
-                    <label>
-
-                        Tarifa
-
-                    </label>
-
-                    <select class="input-select tarifa-servicio" id="tarifa_${i}">
+                    <select class="input-select tarifa-servicio" id="tarifa_${i}" aria-describedby="ayudaTarifa_${i}">
 
                         <option value="">Seleccione...</option>
                         <option value="1">1</option>
@@ -1274,29 +1780,36 @@
                 </div>
 
                 <div class="campo">
-
-                    <label>
-
-                        Voltaje de Suministro
-
-                    </label>
+                    <div class="sistema-ayuda-label">
+                        <label for="voltaje_${i}">Voltaje de suministro (V)</label>
+                        <button id="ayudaVoltaje_${i}Boton" class="sistema-ayuda-boton" type="button"
+                            data-app-state-ignore-click aria-label="Ayuda sobre voltaje de suministro (V) del servicio ${i}" aria-expanded="false"
+                            aria-controls="ayudaVoltaje_${i}" aria-describedby="ayudaVoltaje_${i}">ℹ️</button>
+                        <div id="ayudaVoltaje_${i}" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                            Capture el voltaje de suministro en volts (V). Ejemplo: 220 V.
+                        </div>
+                    </div>
 
                     <input
                         type="text"
                         placeholder="Ej. 220 V"
-                        id="voltaje_${i}">
+                        id="voltaje_${i}"
+                        aria-describedby="ayudaVoltaje_${i}">
 
                 </div>
 
                 <div class="campo">
+                    <div class="sistema-ayuda-label">
+                        <label for="tipoServicio_${i}">Tipo de Servicio</label>
+                        <button id="ayudaTipoServicio_${i}Boton" class="sistema-ayuda-boton" type="button"
+                            data-app-state-ignore-click aria-label="Ayuda sobre tipo de servicio ${i}" aria-expanded="false"
+                            aria-controls="ayudaTipoServicio_${i}" aria-describedby="ayudaTipoServicio_${i}">ℹ️</button>
+                        <div id="ayudaTipoServicio_${i}" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                            Seleccione el tipo de servicio: Monofásico, Bifásico o Trifásico.
+                        </div>
+                    </div>
 
-                    <label>
-
-                        Tipo de Servicio
-
-                    </label>
-
-                    <select class="input-select tipo-servicio" id="tipoServicio_${i}">
+                    <select class="input-select tipo-servicio" id="tipoServicio_${i}" aria-describedby="ayudaTipoServicio_${i}">
 
                         <option value="">Seleccione...</option>
                         <option value="Monofásico">Monofásico</option>
@@ -1322,26 +1835,32 @@
             <div class="grid">
 
                 <div class="campo">
+                    <div class="sistema-ayuda-label">
+                        <label for="demandaContratada_${i}">Demanda contratada (kW)</label>
+                        <button id="ayudaDemandaContratada_${i}Boton" class="sistema-ayuda-boton" type="button"
+                            data-app-state-ignore-click aria-label="Ayuda sobre demanda contratada (kW) del servicio ${i}" aria-expanded="false"
+                            aria-controls="ayudaDemandaContratada_${i}" aria-describedby="ayudaDemandaContratada_${i}">ℹ️</button>
+                        <div id="ayudaDemandaContratada_${i}" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                            Capture la Demanda Contratada en kilovatios (kW).
+                        </div>
+                    </div>
 
-                    <label>
-
-                        Demanda Contratada (kW)
-
-                    </label>
-
-                    <input type="number" min="0" step="any" id="demandaContratada_${i}">
+                    <input type="number" min="0" step="any" id="demandaContratada_${i}" aria-describedby="ayudaDemandaContratada_${i}">
 
                 </div>
 
                 <div class="campo">
+                    <div class="sistema-ayuda-label">
+                        <label for="demandaMaxima_${i}">Carga contratada</label>
+                        <button id="ayudaCargaContratada_${i}Boton" class="sistema-ayuda-boton" type="button"
+                            data-app-state-ignore-click aria-label="Ayuda sobre carga contratada del servicio ${i}" aria-expanded="false"
+                            aria-controls="ayudaCargaContratada_${i}" aria-describedby="ayudaCargaContratada_${i}">ℹ️</button>
+                        <div id="ayudaCargaContratada_${i}" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                            Capture la Carga contratada.
+                        </div>
+                    </div>
 
-                    <label>
-
-                        Carga contratada
-
-                    </label>
-
-                    <input type="number" min="0" step="any" id="demandaMaxima_${i}">
+                    <input type="number" min="0" step="any" id="demandaMaxima_${i}" aria-describedby="ayudaCargaContratada_${i}">
 
                 </div>
 
@@ -1385,7 +1904,7 @@
                 <div class="campo campo-completo">
                     <label>Administrar registros</label>
                     <div class="acciones">
-                        <button type="button" class="btn" style="background:#1565C0;color:white;" onclick="agregarFacturacion(${i})">
+                        <button type="button" class="btn btn-accion-secundaria" onclick="agregarFacturacion(${i})">
                             Agregar registro
                         </button>
                         <button id="eliminarFacturacion_${i}" type="button" class="btn" style="background:#616161;color:white;" onclick="eliminarUltimaFacturacion(${i})">
@@ -1404,22 +1923,72 @@
                 Registre el periodo, consumo y facturación de cada registro.
             </p>
 
-            <table class="tabla-linea-base">
-                <colgroup>
-                    <col style="width:34%">
-                    <col style="width:33%">
-                    <col style="width:33%">
-                </colgroup>
-                <thead>
-                    <tr>
-                        <th>Periodo</th>
-                        <th>Consumo (kWh)</th>
-                        <th>Facturación ($)</th>
-                    </tr>
-                </thead>
-                <tbody id="tabla-linea-base-${i}"></tbody>
-            </table>
+            <div class="tabla-linea-base-scroll">
+                <table class="tabla-linea-base">
+                    <colgroup>
+                        <col style="width:30%">
+                        <col style="width:18%">
+                        <col style="width:18%">
+                        <col style="width:34%">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>
+                                <div class="sistema-ayuda-label">
+                                    <span>Periodo</span>
+                                    <button id="ayudaPeriodo_${i}Boton" class="sistema-ayuda-boton" type="button"
+                                        data-app-state-ignore-click aria-label="Ayuda sobre el periodo de facturación" aria-expanded="false"
+                                        aria-controls="ayudaPeriodo_${i}" aria-describedby="ayudaPeriodo_${i}">ℹ️</button>
+                                    <div id="ayudaPeriodo_${i}" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                                        Indique la fecha inicial y la fecha final del periodo de facturación.
+                                    </div>
+                                </div>
+                            </th>
+                            <th>
+                                <div class="sistema-ayuda-label">
+                                    <span>Consumo (kWh)</span>
+                                    <button id="ayudaConsumo_${i}Boton" class="sistema-ayuda-boton" type="button"
+                                        data-app-state-ignore-click aria-label="Ayuda sobre consumo (kWh)" aria-expanded="false"
+                                        aria-controls="ayudaConsumo_${i}" aria-describedby="ayudaConsumo_${i}">ℹ️</button>
+                                    <div id="ayudaConsumo_${i}" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                                        Capture el consumo del periodo en kWh.
+                                    </div>
+                                </div>
+                            </th>
+                            <th>
+                                <div class="sistema-ayuda-label">
+                                    <span>Facturación ($)</span>
+                                    <button id="ayudaFactura_${i}Boton" class="sistema-ayuda-boton" type="button"
+                                        data-app-state-ignore-click aria-label="Ayuda sobre facturación ($)" aria-expanded="false"
+                                        aria-controls="ayudaFactura_${i}" aria-describedby="ayudaFactura_${i}">ℹ️</button>
+                                    <div id="ayudaFactura_${i}" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                                        Capture la facturación del periodo en pesos ($).
+                                    </div>
+                                </div>
+                            </th>
+                            <th>
+                                <div class="sistema-ayuda-label">
+                                    <span>Recibo de energía eléctrica</span>
+                                    <button id="ayudaReciboEncabezado_${i}Boton" class="sistema-ayuda-boton" type="button"
+                                        data-app-state-ignore-click aria-label="Ayuda sobre recibo de energía eléctrica" aria-expanded="false"
+                                        aria-controls="ayudaReciboEncabezado_${i}" aria-describedby="ayudaReciboEncabezado_${i}">ℹ️</button>
+                                    <div id="ayudaReciboEncabezado_${i}" class="sistema-ayuda-tooltip" role="tooltip" hidden>
+                                        Adjunte o sustituya el recibo de energía eléctrica de este periodo. Formatos permitidos: PDF, JPG/JPEG o PNG.
+                                    </div>
+                                </div>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-linea-base-${i}"></tbody>
+                </table>
+            </div>
 
+        </div>
+
+        <div class="servicio-acciones">
+            <p id="mensajeGuardarServicio_${i}" class="texto-ayuda" role="status" aria-live="polite"></p>
+            <button type="button" class="btn btn-guardar" data-app-state-ignore-click
+                onclick="guardarServicio(${i})">Guardar</button>
         </div>
 
             </div>
@@ -1434,7 +2003,8 @@
 
             }
 
-            document.getElementById("totalServicios").value = cantidad;
+            const indicadorTotalServicios = document.getElementById("totalServicios");
+            if (indicadorTotalServicios) indicadorTotalServicios.value = cantidad;
 
             const acordeones = Array.from(contenedor.querySelectorAll(".acordeon"));
             acordeones.forEach((acordeon, index) => asignarIdentificadoresServicio(acordeon, index + 1));
@@ -1447,59 +2017,91 @@
                 activeByIndex: { ...(identidadGuardada.activeByIndex || {}) },
                 known: { ...(identidadGuardada.known || {}) }
             };
-            if (redujoServicios) {
-                for (let index = cantidad + 1; index <= cantidadAnterior; index++) {
-                    const identidadInactiva = identidadActualizada.activeByIndex[index];
-                    if (identidadInactiva && identidadActualizada.known[identidadInactiva]) {
-                        identidadActualizada.known[identidadInactiva].active = false;
-                    }
-                    delete identidadActualizada.activeByIndex[index];
+            const identidadesConservadas = new Set(Object.entries(identidadActualizada.activeByIndex)
+                .filter(([claveIndice]) => {
+                    const index = Number.parseInt(claveIndice, 10);
+                    return Number.isInteger(index) && index <= cantidad && index <= cantidadAnterior;
+                })
+                .map(([, serviceId]) => normalizarIdentidadServicioGeneracion(serviceId))
+                .filter(Boolean));
+            Object.keys(identidadActualizada.activeByIndex).forEach(claveIndice => {
+                const index = Number.parseInt(claveIndice, 10);
+                if (!Number.isInteger(index) || (index <= cantidad && index <= cantidadAnterior)) return;
+                const identidadInactiva = normalizarIdentidadServicioGeneracion(identidadActualizada.activeByIndex[index]);
+                if (identidadInactiva && !identidadesConservadas.has(identidadInactiva)) {
+                    identidadActualizada.known[identidadInactiva] = {
+                        ...(identidadActualizada.known[identidadInactiva] || {}),
+                        index,
+                        active: false
+                    };
                 }
-            }
+                if (index <= cantidad && index > cantidadAnterior) requiereRevisionIdentidad = true;
+                delete identidadActualizada.activeByIndex[index];
+            });
+            const identidadesValidadas = [];
+            const identidadesUsadas = new Set(identidadesConservadas);
             acordeones.forEach((acordeon, index) => {
                 const servicioIndex = index + 1;
                 const controlIdentidad = document.getElementById(`servicioIdentidad_${servicioIndex}`);
                 if (!controlIdentidad) return;
-                const identidadPrevia = String(controlIdentidad.value || "");
-                const identidadArchivada = identidadActualizada.activeByIndex[servicioIndex];
-                const puedeReutilizarArchivada = !redujoServicios &&
-                    servicioIndex <= cantidadAnterior &&
-                    identidadArchivada;
-                const identidad = identidadPrevia || (puedeReutilizarArchivada ? identidadArchivada : "") ||
-                    (crypto.randomUUID ? crypto.randomUUID() : `servicio-${Date.now()}-${servicioIndex}-${Math.random().toString(36).slice(2)}`);
+                let identidad = "";
+                if (servicioIndex <= cantidadAnterior) {
+                    identidad = normalizarIdentidadServicioGeneracion(identidadActualizada.activeByIndex[servicioIndex]);
+                } else {
+                    const referencia = referenciasIdentidad[servicioIndex] || {};
+                    const identidadAnterior = referencia.directorio || referencia.persistida || referencia.formulario;
+                    if (identidadAnterior && !identidadesUsadas.has(identidadAnterior)) {
+                        identidadActualizada.known[identidadAnterior] = {
+                            ...(identidadActualizada.known[identidadAnterior] || {}),
+                            index: servicioIndex,
+                            active: false
+                        };
+                    }
+                    do {
+                        identidad = crypto.randomUUID
+                            ? crypto.randomUUID()
+                            : `servicio-${Date.now()}-${servicioIndex}-${Math.random().toString(36).slice(2)}`;
+                    } while (!identidad || identidadesUsadas.has(identidad) ||
+                        Object.prototype.hasOwnProperty.call(identidadActualizada.known, identidad));
+                    identidadActualizada.activeByIndex[servicioIndex] = identidad;
+                    identidadesUsadas.add(identidad);
+                }
                 controlIdentidad.value = identidad;
-                identidadActualizada.activeByIndex[servicioIndex] = identidad;
+                identidadesValidadas.push({ index: servicioIndex, serviceId: identidad });
                 identidadActualizada.known[identidad] = {
+                    ...(identidadActualizada.known[identidad] || {}),
                     index: servicioIndex,
                     numeroCfe: String(document.getElementById(`servicio_${servicioIndex}`)?.value || "").trim(),
                     active: true
                 };
             });
+            let identidadesGuardadas = true;
             if (window.AEEHState) {
-                const identidadesGuardadas = window.AEEHState.setModuleData(
+                identidadesGuardadas = window.AEEHState.setModuleData(
                     "servicios_electricos.html",
                     "identidadesServicios",
                     identidadActualizada
                 );
-                const estadoServiciosGuardado = window.AEEHState.save();
-                if (!identidadesGuardadas || !estadoServiciosGuardado) {
-                    document.getElementById("estadoGuardadoServicios").textContent =
-                        "No fue posible conservar la identidad de los servicios en esta sesión.";
-                }
             }
             acordeones.forEach((acordeon, index) => {
                 const servicioIndex = index + 1;
                 const contador = document.getElementById(`numeroFacturaciones_${servicioIndex}`);
                 const tarifa = document.getElementById(`tarifa_${servicioIndex}`)?.value || "";
                 const cantidadGuardada = Math.max(1, parseInt(contador?.value, 10) || 1);
-                const valorGuardado = Math.max(cantidadGuardada, detectarPeriodicidad(tarifa).inicial);
+                const claveCantidad = `numeroFacturaciones_${servicioIndex}`;
+                const tieneCantidadGuardada = Object.prototype.hasOwnProperty.call(estadoGuardado, claveCantidad);
+                const valorGuardado = tieneCantidadGuardada
+                    ? cantidadGuardada
+                    : Math.max(cantidadGuardada, detectarPeriodicidad(tarifa).inicial);
                 if (contador) contador.value = valorGuardado;
                 generarFilasLineaBase(servicioIndex, valorGuardado);
             });
 
             window.AEEHState?.restore();
-
-            inicializarAsociacionGeneracion();
+            identidadesValidadas.forEach(({ index, serviceId }) => {
+                const controlIdentidad = document.getElementById(`servicioIdentidad_${index}`);
+                if (controlIdentidad) controlIdentidad.value = serviceId;
+            });
 
             acordeones.forEach((acordeon, index) => {
                 const servicioIndex = index + 1;
@@ -1517,7 +2119,19 @@
                     if (select.selectedIndex < 0) select.selectedIndex = 0;
                 });
             });
-            if (teniaEstado) window.AEEHState?.save();
+
+            if (window.AEEHState) {
+                const estadoServiciosGuardado = window.AEEHState.save();
+                if (!identidadesGuardadas || !estadoServiciosGuardado) {
+                    document.getElementById("estadoGuardadoServicios").textContent =
+                        "No fue posible conservar la identidad de los servicios en esta sesión.";
+                }
+            }
+
+            sincronizarAsociacionGeneracionAutomatica();
+            renderizarAsociacionGeneracion();
+
+            renderizarRecibos().catch(informarErrorRecibos);
 
             requestAnimationFrame(() => {
                 validarServicios();
@@ -1530,21 +2144,28 @@
             if (!tbody) return;
 
             const cantidad = Math.max(1, Math.floor(Number(numeroFacturaciones) || 1));
+            const serviceId = String(document.getElementById(`servicioIdentidad_${servicioIndex}`)?.value || "");
+            const identidadPeriodos = obtenerIdsPeriodosServicio(serviceId, cantidad);
             const camposAnteriores = {};
             const servicios = window.AEEHState?.getModuleFields("servicios_electricos.html") || {};
-            tbody.querySelectorAll("input").forEach(campo => {
+            tbody.querySelectorAll("input:not([type='file'])").forEach(campo => {
                 camposAnteriores[campo.id] = campo.value;
             });
             tbody.innerHTML = "";
 
             for (let numeroPeriodo = 1; numeroPeriodo <= cantidad; numeroPeriodo++) {
+                const periodId = identidadPeriodos.ids[numeroPeriodo - 1] || crearIdentificadorPeriodo();
                 const fila = document.createElement("tr");
                 fila.dataset.periodo = numeroPeriodo;
+                fila.dataset.periodId = periodId;
+                fila.dataset.serviceId = serviceId;
+                fila.dataset.serviceIndex = servicioIndex;
+                fila.dataset.periodIdPersistido = identidadPeriodos.guardado ? "true" : "false";
                 fila.innerHTML = `
                         <td class="periodo-captura">
                             <div class="periodo-fechas">
-                        <div><label for="fechaInicio_${servicioIndex}_${numeroPeriodo}">Fecha inicial</label><input id="fechaInicio_${servicioIndex}_${numeroPeriodo}" type="date" data-fecha-periodo="inicio" aria-label="Fecha inicial del registro ${numeroPeriodo}" max="${fechaMaximaCalendario()}"></div>
-                        <div><label for="fechaFin_${servicioIndex}_${numeroPeriodo}">Fecha final</label><input id="fechaFin_${servicioIndex}_${numeroPeriodo}" type="date" data-fecha-periodo="fin" aria-label="Fecha final del registro ${numeroPeriodo}" max="${fechaMaximaCalendario()}"></div>
+                        <div><label for="fechaInicio_${servicioIndex}_${numeroPeriodo}">Fecha inicial</label><input id="fechaInicio_${servicioIndex}_${numeroPeriodo}" type="date" data-fecha-periodo="inicio" aria-label="Fecha inicial del registro ${numeroPeriodo}" aria-describedby="ayudaPeriodo_${servicioIndex}" max="${fechaMaximaCalendario()}"></div>
+                        <div><label for="fechaFin_${servicioIndex}_${numeroPeriodo}">Fecha final</label><input id="fechaFin_${servicioIndex}_${numeroPeriodo}" type="date" data-fecha-periodo="fin" aria-label="Fecha final del registro ${numeroPeriodo}" aria-describedby="ayudaPeriodo_${servicioIndex}" max="${fechaMaximaCalendario()}"></div>
                             </div>
                             <details class="periodo-calendario">
                                 <summary aria-label="Seleccionar fechas del periodo de facturación">Seleccionar fechas</summary>
@@ -1557,8 +2178,37 @@
                                 <button type="button" class="btn btn-historico" data-editar-historico>Capturar fechas nuevas</button>
                             </div>
                         </td>
-                        <td><input id="consumo_${servicioIndex}_${numeroPeriodo}" type="number" min="0" step="any" aria-label="Consumo del periodo ${numeroPeriodo} (kWh)"></td>
-                        <td><input id="factura_${servicioIndex}_${numeroPeriodo}" type="number" min="0" step="any" aria-label="Facturación del periodo ${numeroPeriodo} ($)"></td>
+                        <td><input id="consumo_${servicioIndex}_${numeroPeriodo}" type="number" min="0" step="any" aria-label="Consumo del periodo ${numeroPeriodo} (kWh)" aria-describedby="ayudaConsumo_${servicioIndex}"></td>
+                        <td><input id="factura_${servicioIndex}_${numeroPeriodo}" type="number" min="0" step="any" aria-label="Facturación del periodo ${numeroPeriodo} ($)" aria-describedby="ayudaFactura_${servicioIndex}"></td>
+                        <td class="recibo-periodo-cell">
+                            <label for="recibo-${periodId}">Adjuntar o sustituir recibo</label>
+                            <input
+                                id="recibo-${periodId}"
+                                class="recibo-file-input"
+                                data-recibo-input
+                                data-app-state-ignore
+                                type="file"
+                                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                                aria-label="Adjuntar recibo del periodo ${numeroPeriodo} del servicio ${servicioIndex}"
+                                aria-describedby="ayudaReciboEncabezado_${servicioIndex}"
+                                ${!identidadPeriodos.guardado || !periodId ? "disabled" : ""}>
+                            <p class="recibo-estado" data-recibo-estado role="status" aria-live="polite">
+                                ${!identidadPeriodos.guardado
+                        ? "No se pudo guardar la identidad del periodo; no es posible adjuntar el recibo."
+                        : "Recibo pendiente de adjuntar."}
+                            </p>
+                            <div class="recibo-metadatos" data-recibo-detalle hidden>
+                                <div><strong>Archivo:</strong> <span data-recibo-nombre></span></div>
+                                <div><strong>Formato:</strong> <span data-recibo-formato></span></div>
+                                <div><strong>Tamaño:</strong> <span data-recibo-tamano></span></div>
+                                <div><strong>Fecha de incorporación:</strong> <span data-recibo-fecha></span></div>
+                                <div class="recibo-acciones">
+                                    <button type="button" class="btn btn-accion-secundaria" data-recibo-abrir>Abrir</button>
+                                    <button type="button" class="btn btn-accion-secundaria" data-recibo-descargar>Preparar descarga</button>
+                                    <button type="button" class="btn" style="background:#616161;color:white;" data-recibo-eliminar>Eliminar recibo</button>
+                                </div>
+                            </div>
+                        </td>
                     `;
                 tbody.appendChild(fila);
                 ["fechaInicio", "fechaFin", "periodo", "consumo", "factura"].forEach(tipo => {
@@ -1579,7 +2229,366 @@
             actualizarPeriodicidadServicio(servicioIndex);
             actualizarControlesFacturacion(servicioIndex, cantidad);
             actualizarResultados();
+            if (!identidadPeriodos.guardado) {
+                const estado = document.getElementById("estadoGuardadoServicios");
+                if (estado) estado.textContent = "No fue posible guardar las identidades de los periodos; revise el almacenamiento de esta sesión.";
+            }
         }
+
+        function crearElementoAccionRecibo(record, action, label, className = "btn btn-accion-secundaria") {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = className;
+            button.dataset[`recibo${action}`] = "";
+            button.dataset.documentId = record.documentId;
+            button.dataset.serviceId = record.serviceId;
+            button.dataset.periodId = record.periodId;
+            button.dataset.sessionId = record.sessionId;
+            button.textContent = label;
+            return button;
+        }
+
+        function crearElementoArchivoArchivado(record, reason) {
+            const item = document.createElement("div");
+            item.className = "recibo-archivo-item";
+            item.dataset.serviceId = record.serviceId;
+            item.dataset.periodId = record.periodId;
+            item.dataset.documentId = record.documentId;
+            item.dataset.sessionId = record.sessionId;
+
+            const heading = document.createElement("h4");
+            const servicio = record.serviceNumber ? `Servicio CFE ${record.serviceNumber}` : "Servicio eléctrico";
+            heading.textContent = `${servicio} · ${record.periodLabel || "Periodo sin etiqueta"}`;
+            item.appendChild(heading);
+
+            const explanation = document.createElement("p");
+            explanation.className = "recibo-estado";
+            explanation.textContent = reason;
+            item.appendChild(explanation);
+
+            const metadata = document.createElement("p");
+            metadata.className = "recibo-metadatos";
+            const addedAt = new Date(record.addedAt);
+            const addedAtText = Number.isNaN(addedAt.getTime())
+                ? String(record.addedAt || "Fecha no disponible")
+                : addedAt.toLocaleString("es-MX");
+            metadata.textContent = `${record.fileName} · ${etiquetaFormatoRecibo(record.mimeType)} · ${formatearTamanoArchivo(record.sizeBytes)} · Incorporado: ${addedAtText}`;
+            item.appendChild(metadata);
+
+            const actions = document.createElement("div");
+            actions.className = "recibo-acciones";
+            actions.appendChild(crearElementoAccionRecibo(record, "Abrir", "Abrir"));
+            actions.appendChild(crearElementoAccionRecibo(record, "Descargar", "Preparar descarga"));
+            actions.appendChild(crearElementoAccionRecibo(
+                record,
+                "Eliminar",
+                "Eliminar recibo",
+                "btn"
+            ));
+            actions.lastElementChild.style.background = "#616161";
+            actions.lastElementChild.style.color = "white";
+            item.appendChild(actions);
+            return item;
+        }
+
+        async function renderizarRecibos() {
+            if (!window.AEEHReceipts) {
+                throw new Error("No se cargó el módulo de almacenamiento de recibos.");
+            }
+            limpiarEnlacesRecibo();
+            const contexto = window.AEEHReceipts.getSessionContext();
+            await window.AEEHReceipts.initialize();
+            const registros = await window.AEEHReceipts.listSessionRecords();
+            const porPeriodo = new Map();
+            registros.forEach(record => {
+                if (record.sessionId === contexto.sessionId) {
+                    porPeriodo.set(`${record.serviceId}\u0000${record.periodId}`, record);
+                }
+            });
+
+            const filas = Array.from(document.querySelectorAll("#contenedorServicios tr[data-period-id]"));
+            const periodosActivos = new Set();
+            const serviciosActivos = new Set();
+            filas.forEach(fila => {
+                periodosActivos.add(`${fila.dataset.serviceId}\u0000${fila.dataset.periodId}`);
+                serviciosActivos.add(fila.dataset.serviceId);
+            });
+
+            filas.forEach(fila => {
+                const key = `${fila.dataset.serviceId}\u0000${fila.dataset.periodId}`;
+                const record = porPeriodo.get(key);
+                const input = fila.querySelector("[data-recibo-input]");
+                const label = fila.querySelector(`label[for="${input?.id || ""}"]`);
+                const status = fila.querySelector("[data-recibo-estado]");
+                const detail = fila.querySelector("[data-recibo-detalle]");
+
+                if (input) input.disabled = fila.dataset.periodIdPersistido !== "true";
+                fila.dataset.documentId = record?.documentId || "";
+                fila.dataset.sessionId = record?.sessionId || contexto.sessionId;
+
+                if (!record) {
+                    if (label) label.textContent = "Adjuntar recibo";
+                    if (status) actualizarEstadoRecibo(
+                        status,
+                        fila.dataset.periodIdPersistido === "true"
+                            ? "Recibo pendiente de adjuntar."
+                            : "No se pudo guardar la identidad del periodo; no es posible adjuntar el recibo.",
+                        fila.dataset.periodIdPersistido === "true" ? "" : "error"
+                    );
+                    if (detail) detail.hidden = true;
+                    return;
+                }
+
+                if (label) label.textContent = "Sustituir recibo";
+                actualizarEstadoRecibo(status, "Recibo guardado y asociado a este periodo.", "guardado");
+                if (detail) detail.hidden = false;
+                fila.querySelector("[data-recibo-nombre]").textContent = record.fileName;
+                fila.querySelector("[data-recibo-formato]").textContent = etiquetaFormatoRecibo(record.mimeType);
+                fila.querySelector("[data-recibo-tamano]").textContent = formatearTamanoArchivo(record.sizeBytes);
+                const addedAt = new Date(record.addedAt);
+                fila.querySelector("[data-recibo-fecha]").textContent = Number.isNaN(addedAt.getTime())
+                    ? String(record.addedAt || "Fecha no disponible")
+                    : addedAt.toLocaleString("es-MX");
+                fila.querySelectorAll("[data-recibo-abrir], [data-recibo-descargar], [data-recibo-eliminar]")
+                    .forEach(button => {
+                        button.dataset.documentId = record.documentId;
+                        button.dataset.serviceId = record.serviceId;
+                        button.dataset.periodId = record.periodId;
+                        button.dataset.sessionId = record.sessionId;
+                    });
+            });
+
+            const identidades = window.AEEHState?.getModuleData(
+                "servicios_electricos.html",
+                "identidadesServicios"
+            ) || {};
+            const conocidos = identidades.known || {};
+            const archivados = registros.filter(record =>
+                record.sessionId === contexto.sessionId &&
+                !periodosActivos.has(`${record.serviceId}\u0000${record.periodId}`)
+            );
+            const panel = document.getElementById("panelRecibosArchivados");
+            const lista = document.getElementById("listaRecibosArchivados");
+            if (!panel || !lista) return;
+            lista.replaceChildren();
+
+            archivados.forEach(record => {
+                let reason;
+                if (conocidos[record.serviceId]?.active === false) {
+                    reason = "El servicio está inactivo. El recibo se conserva y no se reasignará.";
+                } else if (serviciosActivos.has(record.serviceId)) {
+                    reason = "El periodo no está activo en el formulario. Revise la asociación antes de eliminar el archivo.";
+                } else {
+                    reason = "El servicio no está activo en el formulario. El recibo se conserva con su identidad original.";
+                }
+                lista.appendChild(crearElementoArchivoArchivado(record, reason));
+            });
+            panel.hidden = archivados.length === 0;
+        }
+
+        function informarErrorRecibos(error) {
+            console.error("Error en el almacenamiento de recibos:", error);
+            const estado = document.getElementById("estadoGuardadoServicios");
+            if (estado) estado.textContent = `No fue posible consultar el almacenamiento de recibos: ${error.message}`;
+            document.querySelectorAll(".recibo-file-input").forEach(input => {
+                input.disabled = true;
+            });
+        }
+
+        function crearEnlaceRecibo(button, url, fileName, descargar) {
+            const holder = button.closest("tr, .recibo-archivo-item") || button.parentElement;
+            const tipo = descargar ? "descargar" : "abrir";
+            const anterior = holder.querySelector(`[data-recibo-fallback="${tipo}"]`);
+            if (anterior) {
+                if (anterior.href.startsWith("blob:")) {
+                    URL.revokeObjectURL(anterior.href);
+                    urlsRecibosTemporales.delete(anterior.href);
+                }
+                anterior.remove();
+            }
+
+            const link = document.createElement("a");
+            link.className = button.className;
+            link.href = url;
+            link.dataset.reciboFallback = tipo;
+            link.textContent = `${descargar ? "Descargar" : "Abrir"} ${fileName}`;
+            if (descargar) link.download = fileName;
+            else {
+                link.target = "_blank";
+                link.rel = "noopener";
+            }
+            button.after(link);
+            link.focus();
+            return link;
+        }
+
+        async function procesarCambioArchivoRecibo(event) {
+            const input = event.target.closest("[data-recibo-input]");
+            if (!input || !input.files?.length) return;
+            const fila = input.closest("tr[data-period-id]");
+            if (!fila) return;
+            const status = fila.querySelector("[data-recibo-estado]");
+            const file = input.files[0];
+
+            if (recibosEnProceso) {
+                actualizarEstadoRecibo(status, "Espere a que termine la operación actual antes de adjuntar otro recibo.", "error");
+                input.value = "";
+                return;
+            }
+            if (fila.dataset.periodIdPersistido !== "true") {
+                actualizarEstadoRecibo(status, "No se guardó la identidad del periodo. No se puede adjuntar el archivo.", "error");
+                input.value = "";
+                return;
+            }
+            if (!window.AEEHState?.save()) {
+                actualizarEstadoRecibo(status, "No fue posible conservar los datos del formulario; el recibo no se guardó.", "error");
+                input.value = "";
+                return;
+            }
+
+            recibosEnProceso++;
+            actualizarEstadoRecibo(status, "Validando y guardando el recibo…");
+            document.querySelectorAll(".recibo-file-input").forEach(control => {
+                control.disabled = true;
+            });
+            try {
+                await window.AEEHReceipts.saveReceipt({
+                    serviceId: fila.dataset.serviceId,
+                    periodId: fila.dataset.periodId,
+                    file,
+                    serviceNumber: document.getElementById(`servicio_${fila.dataset.serviceIndex}`)?.value || "",
+                    periodLabel: obtenerEtiquetaPeriodo(fila.dataset.serviceIndex, fila.dataset.periodo)
+                });
+                actualizarEstadoRecibo(status, "Recibo guardado y asociado a este periodo.", "guardado");
+                try {
+                    await renderizarRecibos();
+                } catch (refreshError) {
+                    console.error("El recibo se guardó, pero no se pudo actualizar su presentación:", refreshError);
+                    actualizarEstadoRecibo(
+                        status,
+                        `El recibo se guardó, pero no se pudo actualizar la presentación. ${refreshError.message}`,
+                        "error"
+                    );
+                }
+            } catch (error) {
+                console.warn("No se guardó el recibo:", error);
+                try {
+                    await renderizarRecibos();
+                } catch (refreshError) {
+                    console.error("No se pudo restaurar el estado del recibo:", refreshError);
+                }
+                if (input.isConnected) {
+                    actualizarEstadoRecibo(
+                        input.closest("tr")?.querySelector("[data-recibo-estado]"),
+                        `No se guardó el recibo. ${error.message}`,
+                        "error"
+                    );
+                }
+            } finally {
+                input.value = "";
+                recibosEnProceso = Math.max(0, recibosEnProceso - 1);
+                document.querySelectorAll(".recibo-file-input").forEach(control => {
+                    const row = control.closest("tr[data-period-id]");
+                    control.disabled = row?.dataset.periodIdPersistido !== "true";
+                });
+            }
+        }
+
+        function validarControlReciboDeSesion(button) {
+            try {
+                const contexto = window.AEEHReceipts.getSessionContext();
+                if (button.dataset.sessionId === contexto.sessionId) return true;
+            } catch (error) {
+                console.error("No se pudo validar la sesión del recibo:", error);
+            }
+            const status = button.closest("tr")?.querySelector("[data-recibo-estado]") ||
+                button.closest(".recibo-archivo-item")?.querySelector(".recibo-estado");
+            actualizarEstadoRecibo(status, "El recibo no pertenece a la sesión activa.", "error");
+            return false;
+        }
+
+        async function abrirDescargarRecibo(button, descargar) {
+            if (!validarControlReciboDeSesion(button)) return;
+            const record = {
+                serviceId: button.dataset.serviceId,
+                periodId: button.dataset.periodId,
+                documentId: button.dataset.documentId,
+                sessionId: button.dataset.sessionId
+            };
+            const popup = descargar ? null : window.open("about:blank", "_blank");
+            if (popup) popup.opener = null;
+            try {
+                const archivo = await window.AEEHReceipts.getReceiptBlob(record);
+                const url = URL.createObjectURL(archivo.blob);
+                urlsRecibosTemporales.add(url);
+
+                if (descargar) {
+                    crearEnlaceRecibo(button, url, archivo.metadata.fileName, true);
+                    const status = button.closest("tr")?.querySelector("[data-recibo-estado]") ||
+                        button.closest(".recibo-archivo-item")?.querySelector(".recibo-estado");
+                    actualizarEstadoRecibo(status, "Enlace listo; active el enlace para descargar el archivo.", "guardado");
+                } else if (popup && !popup.closed) {
+                    popup.location.href = url;
+                    window.setTimeout(() => {
+                        URL.revokeObjectURL(url);
+                        urlsRecibosTemporales.delete(url);
+                    }, 60000);
+                } else {
+                    crearEnlaceRecibo(button, url, archivo.metadata.fileName, false);
+                }
+            } catch (error) {
+                popup?.close();
+                console.error("No se pudo abrir o descargar el recibo:", error);
+                const status = button.closest("tr")?.querySelector("[data-recibo-estado]") ||
+                    button.closest(".recibo-archivo-item")?.querySelector(".recibo-estado");
+                actualizarEstadoRecibo(status, `No fue posible obtener el recibo. ${error.message}`, "error");
+            }
+        }
+
+        async function eliminarReciboDesdeInterfaz(button) {
+            if (!validarControlReciboDeSesion(button)) return;
+            const record = {
+                serviceId: button.dataset.serviceId,
+                periodId: button.dataset.periodId,
+                documentId: button.dataset.documentId,
+                sessionId: button.dataset.sessionId
+            };
+            if (!confirm("¿Desea eliminar este recibo y su archivo almacenado? Esta acción no se puede deshacer.")) return;
+            if (recibosEnProceso) return;
+            recibosEnProceso++;
+            try {
+                await window.AEEHReceipts.deleteReceipt(record);
+                await renderizarRecibos();
+            } catch (error) {
+                console.error("No se pudo eliminar el recibo:", error);
+                const status = button.closest("tr")?.querySelector("[data-recibo-estado]") ||
+                    button.closest(".recibo-archivo-item")?.querySelector(".recibo-estado");
+                actualizarEstadoRecibo(status, `No fue posible eliminar el recibo. ${error.message}`, "error");
+            } finally {
+                recibosEnProceso = Math.max(0, recibosEnProceso - 1);
+            }
+        }
+
+        document.getElementById("contenedorServicios")?.addEventListener("change", event => {
+            procesarCambioArchivoRecibo(event).catch(informarErrorRecibos);
+        });
+        document.addEventListener("click", event => {
+            const abrir = event.target.closest("[data-recibo-abrir]");
+            const descargar = event.target.closest("[data-recibo-descargar]");
+            const eliminar = event.target.closest("[data-recibo-eliminar]");
+            if (abrir) abrirDescargarRecibo(abrir, false);
+            else if (descargar) abrirDescargarRecibo(descargar, true);
+            else if (eliminar) eliminarReciboDesdeInterfaz(eliminar);
+        });
+        document.addEventListener("click", event => {
+            if (recibosEnProceso && event.target.closest(".etapas .etapa")) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                const estado = document.getElementById("estadoGuardadoServicios");
+                if (estado) estado.textContent = "Espere a que termine el guardado del recibo antes de cambiar de módulo.";
+            }
+        }, true);
+        window.addEventListener("pagehide", liberarUrlsRecibos);
 
         function normalizarEtiqueta(texto) {
             return texto.replace(/\s+/g, " ").trim();
@@ -1667,6 +2676,7 @@
         }
 
         function agregarFacturacion(servicioIndex) {
+            if (recibosEnProceso) return;
             const contador = document.getElementById(`numeroFacturaciones_${servicioIndex}`);
             if (!contador) return;
 
@@ -1691,17 +2701,88 @@
             validarServicios();
         }
 
-        function eliminarUltimaFacturacion(servicioIndex) {
+        async function eliminarUltimaFacturacion(servicioIndex) {
+            if (recibosEnProceso) return;
+            recibosEnProceso++;
+            try {
+                await eliminarUltimaFacturacionInterna(servicioIndex);
+            } finally {
+                recibosEnProceso = Math.max(0, recibosEnProceso - 1);
+            }
+        }
+
+        async function eliminarUltimaFacturacionInterna(servicioIndex) {
             const contador = document.getElementById(`numeroFacturaciones_${servicioIndex}`);
             if (!contador) return;
 
             const cantidad = Math.max(1, parseInt(contador.value, 10) || 1);
             if (cantidad <= 1) return;
 
+            const tbody = document.getElementById(`tabla-linea-base-${servicioIndex}`);
+            const ultimaFila = tbody?.querySelector("tr:last-child");
+            const serviceId = String(document.getElementById(`servicioIdentidad_${servicioIndex}`)?.value || "");
+            const periodId = String(ultimaFila?.dataset.periodId || "");
+            if (!serviceId || !periodId) {
+                const estado = document.getElementById(`estadoFacturacion_${servicioIndex}`);
+                if (estado) estado.textContent = "No se pudo identificar el último periodo; no se eliminó.";
+                return;
+            }
+
+            let recibo = null;
+            try {
+                recibo = await window.AEEHReceipts.getReceipt(serviceId, periodId);
+            } catch (error) {
+                const estado = document.getElementById(`estadoFacturacion_${servicioIndex}`);
+                if (estado) estado.textContent = `No se pudo verificar si el periodo tiene un recibo. No se eliminó. ${error.message}`;
+                console.error("No se pudo comprobar el recibo del periodo:", error);
+                return;
+            }
+
+            if (recibo && !confirm(
+                `El periodo tiene adjunto "${recibo.fileName}". Si continúa, también se eliminará el documento. ¿Desea continuar?`
+            )) return;
+
+            const idsAnteriores = obtenerMapaIdsPeriodos().byService[serviceId] || [];
+            const indicePeriodo = idsAnteriores.indexOf(periodId);
+            if (indicePeriodo < 0) {
+                const estado = document.getElementById(`estadoFacturacion_${servicioIndex}`);
+                if (estado) estado.textContent = "No se encontró la identidad persistida del periodo; no se eliminó.";
+                return;
+            }
+            const idsActualizados = idsAnteriores.slice();
+            idsActualizados.splice(indicePeriodo, 1);
+            if (!persistirMapaIdsPeriodos(serviceId, idsActualizados)) {
+                const estado = document.getElementById(`estadoFacturacion_${servicioIndex}`);
+                if (estado) estado.textContent = "No se pudo guardar la actualización del periodo; no se eliminó.";
+                return;
+            }
+
+            if (recibo) {
+                try {
+                    await window.AEEHReceipts.deleteReceipt({
+                        serviceId,
+                        periodId,
+                        documentId: recibo.documentId,
+                        sessionId: recibo.sessionId
+                    });
+                } catch (error) {
+                    const restaurado = persistirMapaIdsPeriodos(serviceId, idsAnteriores);
+                    const estado = document.getElementById(`estadoFacturacion_${servicioIndex}`);
+                    if (estado) {
+                        estado.textContent = restaurado
+                            ? `No se pudo eliminar el recibo; el periodo se conservó. ${error.message}`
+                            : `No se pudo eliminar el recibo ni restaurar la identidad del periodo. Revise el almacenamiento. ${error.message}`;
+                    }
+                    console.error("No se pudo eliminar el recibo del periodo:", error);
+                    return;
+                }
+            }
+
             contador.value = cantidad - 1;
             generarFilasLineaBase(servicioIndex, cantidad - 1);
             window.AEEHState?.save();
             validarServicios();
+            renderizarRecibos().catch(informarErrorRecibos);
         }
 
         function obtenerRegistrosServicio(servicioIndex) {
@@ -1762,6 +2843,31 @@
                     ? `${formatearNumero(Number(capacidades[0]))} kW`
                     : "capacidad pendiente de confirmar"
             ].filter(Boolean).join(" · ");
+            const modalidad = String(generacion.esquemaOperacion || "").trim();
+            if (!modalidad) {
+                return {
+                    tieneGeneracion: "si",
+                    texto: `Generación capturada (${detalle}); complete la modalidad de conexión en Sistema de Generación.`
+                };
+            }
+            if (asociacion.estado === "modalidad-no-reconocida") {
+                return {
+                    tieneGeneracion: "si",
+                    texto: `Generación capturada (${detalle}); revise el valor histórico de modalidad en Sistema de Generación antes de finalizar.`
+                };
+            }
+            if (modalidad === "Se desconoce") {
+                return {
+                    tieneGeneracion: "si",
+                    texto: `Generación capturada (${detalle}); la modalidad se indicó como desconocida y no requiere asociación.`
+                };
+            }
+            if (!modalidadRequiereAsociacionGeneracion(generacion)) {
+                return {
+                    tieneGeneracion: "si",
+                    texto: `Generación capturada (${detalle}); la modalidad de conexión no requiere asociarla a un servicio eléctrico.`
+                };
+            }
 
             return {
                 tieneGeneracion: "si",
@@ -1887,45 +2993,254 @@
             return campo.value.trim() !== "";
         }
 
-        function validarServicios() {
-            const acordeones = document.querySelectorAll(".acordeon");
-            let datosBasicos = 0;
+        function obtenerCamposDatosServicio(acordeon, servicioIndex) {
+            const tipoServicio = document.getElementById(`tipoServicio_${servicioIndex}`);
+            const tieneTipo = Boolean(tipoServicio && tipoServicio.selectedIndex > 0 && tipoServicio.value.trim());
+            return Array.from(acordeon.querySelectorAll("input,select,textarea"))
+                .filter(campo => {
+                    if (campo.matches(".selector-linea-base, [data-recibo-input], input[type='file']")) return false;
+                    if (campo.id === `servicioIdentidad_${servicioIndex}` || campo.id.startsWith("historialDemanda_")) return false;
+                    if (campo.type === "hidden" || campo.hasAttribute("hidden") || campo.disabled) return false;
+                    if (campo.readOnly && !campo.matches("[data-historico-periodo]")) return false;
+                    if (!tieneTipo && (campo.closest(".detalles-servicio") || campo.id === `tarifa_${servicioIndex}` || campo.id === `voltaje_${servicioIndex}`)) return false;
+                    return true;
+                });
+        }
 
-            acordeones.forEach((acordeon, indice) => {
-                const servicioIndex = indice + 1;
-                const badge = acordeon.querySelector(".badge-servicio");
-                const tipoServicio = document.getElementById(`tipoServicio_${servicioIndex}`);
-                const tieneTipo = Boolean(tipoServicio && tipoServicio.selectedIndex > 0 && tipoServicio.value.trim());
-                const campos = Array.from(acordeon.querySelectorAll("input,select"))
-                    .filter(campo => {
-                        if (campo.matches(".selector-linea-base")) return false;
-                        if (campo.id.startsWith("historialDemanda_")) return false;
-                        if (!tieneTipo && (campo.closest(".detalles-servicio") || campo.id === `tarifa_${servicioIndex}` || campo.id === `voltaje_${servicioIndex}`)) return false;
-                        return true;
-                    });
-                const tieneCaptura = campos.some(campoTieneValor);
-                const datosSuministro = [
-                    document.getElementById(`servicio_${servicioIndex}`),
-                    document.getElementById(`tipoServicio_${servicioIndex}`),
-                    document.getElementById(`tarifa_${servicioIndex}`)
-                ];
-                const tieneDatosBasicos = datosSuministro.every(campo => campo && campoTieneValor(campo));
+        function servicioTieneCaptura(acordeon, servicioIndex) {
+            return obtenerCamposDatosServicio(acordeon, servicioIndex).some(campoTieneValor);
+        }
 
-                if (tieneDatosBasicos) {
-                    badge.className = "badge-servicio badge-completo";
-                    badge.textContent = "Datos básicos";
-                    datosBasicos++;
-                } else if (tieneCaptura) {
-                    badge.className = "badge-servicio badge-captura";
-                    badge.textContent = "En captura";
-                } else {
-                    badge.className = "badge-servicio badge-pendiente";
-                    badge.textContent = "Pendiente";
+        function obtenerFirmaServicio(acordeon, servicioIndex, serviceId) {
+            const controles = Array.from(acordeon.querySelectorAll("input,select,textarea"))
+                .filter(campo => campo.type !== "file" && !campo.matches("[data-app-state-ignore]"))
+                .map(campo => [
+                    campo.id || "",
+                    campo.type || campo.tagName.toLowerCase(),
+                    campo.type === "checkbox" || campo.type === "radio"
+                        ? { checked: campo.checked, value: campo.value }
+                        : campo.multiple && campo.tagName === "SELECT"
+                            ? Array.from(campo.selectedOptions, option => option.value)
+                            : campo.value
+                ]);
+            const generacion = window.AEEHState?.getModuleFields("sistema_generacion.html") || {};
+            const estadoModalidad = estadoModalidadAsociacionGeneracion(generacion);
+            let asociacion = estadoModalidad;
+            if (estadoModalidad === "requiere-asociacion") {
+                const resolucion = resolverAsociacionGeneracion();
+                const estadosResueltos = ["valida", "valida-confirmada", "historica-segura"];
+                asociacion = !errorPersistirAsociacionAutomatica && estadosResueltos.includes(resolucion.estado)
+                    ? resolucion.serviceId === serviceId ? "asociado" : "otro-servicio-asociado"
+                    : "asociacion-pendiente";
+            }
+            return JSON.stringify({ servicioIndex, serviceId, controles, asociacion });
+        }
+
+        function validarAsociacionParaGuardarServicio() {
+            const generacion = window.AEEHState?.getModuleFields("sistema_generacion.html") || {};
+            const estadoModalidad = estadoModalidadAsociacionGeneracion(generacion);
+            if (["sin-generacion", "no-requerida", "modalidad-desconocida"].includes(estadoModalidad)) return true;
+            if (estadoModalidad !== "requiere-asociacion" || errorPersistirAsociacionAutomatica) return false;
+            return ["valida", "valida-confirmada", "historica-segura"].includes(
+                resolverAsociacionGeneracion().estado
+            );
+        }
+
+        function validarCompletitudServicio(servicioIndex) {
+            const acordeon = document.querySelectorAll(".acordeon")[servicioIndex - 1];
+            if (!acordeon) return { valido: false, errores: ["No se encontró el servicio."], primerCampo: null };
+
+            const errores = [];
+            let primerCampo = null;
+            const requeridos = [
+                [document.getElementById(`servicio_${servicioIndex}`), "Capture el Número de Servicio CFE."],
+                [document.getElementById(`tipoServicio_${servicioIndex}`), "Seleccione el Tipo de Servicio."],
+                [document.getElementById(`tarifa_${servicioIndex}`), "Seleccione la Tarifa."]
+            ];
+            requeridos.forEach(([campo, mensaje]) => {
+                if (!campo || !campoTieneValor(campo)) {
+                    errores.push(mensaje);
+                    if (!primerCampo) primerCampo = campo;
                 }
             });
 
-            document.getElementById("estadoServicios").value =
-                `${datosBasicos} de ${acordeones.length} con datos básicos`;
+            const analisis = analizarRegistrosMinimos(servicioIndex);
+            const { periodicidad, validosUnicos, duplicados, incompletos, registros } = analisis;
+            if (!["mensual", "bimestral"].includes(periodicidad.clave)) {
+                errores.push("Seleccione una tarifa mensual o bimestral para validar los períodos.");
+            } else {
+                const cantidad = obtenerCantidadRegistros(servicioIndex);
+                const maximo = obtenerMaximoRegistros(servicioIndex);
+                if (cantidad > maximo) errores.push(`Hay más registros que el máximo permitido (${maximo}).`);
+                if (validosUnicos.length < periodicidad.inicial || incompletos.length || duplicados.length) {
+                    errores.push(`Complete los ${periodicidad.inicial} registros requeridos con período válido, consumo y fechas consistentes; evite períodos duplicados.`);
+                    const indice = incompletos[0]?.indice || duplicados[0] || 1;
+                    primerCampo = primerCampo ||
+                        document.getElementById(`fechaInicio_${servicioIndex}_${indice}`) ||
+                        document.getElementById(`consumo_${servicioIndex}_${indice}`);
+                }
+
+                const fechaMaxima = fechaMaximaCalendario();
+                registros.forEach((registro, indice) => {
+                    if ((registro.fechaInicio && registro.fechaInicio > fechaMaxima) ||
+                        (registro.fechaFin && registro.fechaFin > fechaMaxima)) {
+                        errores.push(`El registro ${indice + 1} contiene una fecha posterior al límite permitido.`);
+                        primerCampo = primerCampo || document.getElementById(`fechaInicio_${servicioIndex}_${indice + 1}`);
+                    }
+                });
+            }
+
+            if (!validarAsociacionParaGuardarServicio()) {
+                errores.push("Resuelva la modalidad y la asociación de generación cuando aplique antes de marcar el servicio como guardado.");
+            }
+
+            // Voltaje y demanda/carga se muestran de forma condicional, pero la validación actual no los exige para continuar.
+            return { valido: errores.length === 0, errores, primerCampo, acordeon };
+        }
+
+        function leerGuardadosPorServicio() {
+            const guardados = window.AEEHState?.getModuleData("servicios_electricos.html", "estadoGuardadoPorServicio");
+            return guardados?.byService && typeof guardados.byService === "object" && !Array.isArray(guardados.byService)
+                ? guardados
+                : { version: 1, byService: {} };
+        }
+
+        function actualizarEstadoVisualServicio(servicioIndex, estado, mensaje = "") {
+            const acordeon = document.querySelectorAll(".acordeon")[servicioIndex - 1];
+            const badge = acordeon?.querySelector(".badge-servicio");
+            if (!badge) return;
+            const clases = {
+                pendiente: ["badge-servicio badge-pendiente", "Pendiente"],
+                captura: ["badge-servicio badge-captura", "En captura"],
+                guardado: ["badge-servicio badge-completo", "Guardado"]
+            }[estado];
+            if (!clases) return;
+            badge.className = clases[0];
+            badge.textContent = clases[1];
+            const estadoAccion = document.getElementById(`mensajeGuardarServicio_${servicioIndex}`);
+            if (estadoAccion && mensaje) estadoAccion.textContent = mensaje;
+        }
+
+        function guardarServicio(servicioIndex) {
+            const validacion = validarCompletitudServicio(servicioIndex);
+            const acordeon = validacion.acordeon;
+            const serviceId = normalizarIdentidadServicioGeneracion(
+                document.getElementById(`servicioIdentidad_${servicioIndex}`)?.value
+            );
+            if (!acordeon || !serviceId || recibosEnProceso) {
+                validarServicios();
+                const estadoAccion = document.getElementById(`mensajeGuardarServicio_${servicioIndex}`);
+                if (estadoAccion) {
+                    estadoAccion.textContent = recibosEnProceso
+                        ? "Espere a que termine la operación del recibo antes de guardar este servicio."
+                        : "No se pudo identificar el servicio para guardar.";
+                }
+                return false;
+            }
+
+            // Si está incompleto, conserva únicamente el borrador de este servicio.
+            const persistido = window.AEEHState?.save(acordeon) || false;
+            if (!persistido) {
+                actualizarEstadoVisualServicio(servicioIndex, "captura", "No fue posible guardar este servicio en la sesión actual.");
+                return false;
+            }
+
+            if (!validacion.valido) {
+                const estado = servicioTieneCaptura(acordeon, servicioIndex) ? "captura" : "pendiente";
+                actualizarEstadoVisualServicio(servicioIndex, estado,
+                    `Borrador guardado. ${validacion.errores.join(" ")}`);
+                validacion.primerCampo?.focus();
+                return false;
+            }
+
+            const guardados = leerGuardadosPorServicio();
+            guardados.byService[serviceId] = {
+                firma: obtenerFirmaServicio(acordeon, servicioIndex, serviceId)
+            };
+            if (!window.AEEHState?.setModuleData(
+                "servicios_electricos.html",
+                "estadoGuardadoPorServicio",
+                guardados,
+                { affectsCompletion: false }
+            )) {
+                actualizarEstadoVisualServicio(servicioIndex, "captura", "Los datos se guardaron, pero no se pudo confirmar el estado de completitud.");
+                return false;
+            }
+
+            actualizarEstadoVisualServicio(servicioIndex, "guardado", "Servicio completo y guardado correctamente.");
+            return true;
+        }
+
+        function confirmarEstadosGuardadosServicios() {
+            const guardados = leerGuardadosPorServicio();
+            let hayServiciosCompletos = false;
+
+            document.querySelectorAll(".acordeon").forEach((acordeon, indice) => {
+                const servicioIndex = indice + 1;
+                const serviceId = normalizarIdentidadServicioGeneracion(
+                    document.getElementById(`servicioIdentidad_${servicioIndex}`)?.value
+                );
+                const validacion = validarCompletitudServicio(servicioIndex);
+                if (!serviceId || !validacion.valido || validacion.acordeon !== acordeon) return;
+
+                guardados.byService[serviceId] = {
+                    firma: obtenerFirmaServicio(acordeon, servicioIndex, serviceId)
+                };
+                hayServiciosCompletos = true;
+            });
+
+            const marcasPersistidas = !hayServiciosCompletos || Boolean(
+                window.AEEHState?.setModuleData(
+                    "servicios_electricos.html",
+                    "estadoGuardadoPorServicio",
+                    guardados,
+                    { affectsCompletion: false }
+                )
+            );
+
+            validarServicios();
+            if (!marcasPersistidas) {
+                const estado = document.getElementById("estadoGuardadoServicios");
+                if (estado) estado.textContent = "Los datos del módulo se guardaron, pero no se pudieron confirmar los estados individuales.";
+            }
+            return marcasPersistidas;
+        }
+
+        function validarServicios() {
+            const acordeones = document.querySelectorAll(".acordeon");
+            let serviciosGuardados = 0;
+            const guardados = leerGuardadosPorServicio();
+
+            acordeones.forEach((acordeon, indice) => {
+                const servicioIndex = indice + 1;
+                const serviceId = normalizarIdentidadServicioGeneracion(
+                    document.getElementById(`servicioIdentidad_${servicioIndex}`)?.value
+                );
+                const tieneCaptura = servicioTieneCaptura(acordeon, servicioIndex);
+                const validacion = validarCompletitudServicio(servicioIndex);
+                const firmaGuardada = serviceId ? guardados.byService[serviceId]?.firma : "";
+                const firmaActual = serviceId ? obtenerFirmaServicio(acordeon, servicioIndex, serviceId) : "";
+
+                if (!tieneCaptura) {
+                    actualizarEstadoVisualServicio(servicioIndex, "pendiente", "Capture la información requerida y guarde este servicio.");
+                } else if (validacion.valido && firmaGuardada && firmaGuardada === firmaActual) {
+                    actualizarEstadoVisualServicio(servicioIndex, "guardado", "Servicio completo y guardado correctamente.");
+                    serviciosGuardados++;
+                } else {
+                    const mensaje = firmaGuardada && firmaGuardada !== firmaActual
+                        ? "Hay cambios posteriores al último guardado. Guarde de nuevo este servicio."
+                        : validacion.errores.length
+                            ? `En captura. ${validacion.errores.join(" ")}`
+                            : "La información está completa; presione Guardar para confirmar este servicio.";
+                    actualizarEstadoVisualServicio(servicioIndex, "captura", mensaje);
+                }
+            });
+
+            const indicadorEstadoServicios = document.getElementById("estadoServicios");
+            if (indicadorEstadoServicios) {
+                indicadorEstadoServicios.value =
+                    `${serviciosGuardados} de ${acordeones.length} guardados correctamente`;
+            }
             actualizarResultados();
         }
 
@@ -2178,7 +3493,7 @@
                 validarFechasPeriodos();
                 validarPeriodosUnicosConsistente();
                 actualizarAdvertenciasSolapamiento();
-                actualizarResultados();
+                validarServicios();
                 window.AEEHState?.save();
                 return;
             }
@@ -2261,7 +3576,205 @@
             actualizarResultados();
         });
 
+        function inicializarAyudasServicios() {
+            const ayudas = [];
+            const botonesConfigurados = new WeakSet();
+
+            function colocarTooltip(ayuda) {
+                ayuda.tooltip.hidden = false;
+                ayuda.tooltip.style.left = "-9999px";
+                ayuda.tooltip.style.top = "-9999px";
+
+                const botonRect = ayuda.boton.getBoundingClientRect();
+                const tooltipRect = ayuda.tooltip.getBoundingClientRect();
+                const margen = 16;
+                const maxLeft = Math.max(margen, window.innerWidth - tooltipRect.width - margen);
+                const left = Math.max(margen, Math.min(botonRect.left, maxLeft));
+                let top = botonRect.bottom + 8;
+                if (top + tooltipRect.height > window.innerHeight - margen) {
+                    top = botonRect.top - tooltipRect.height - 8;
+                }
+                top = Math.max(margen, Math.min(top, window.innerHeight - tooltipRect.height - margen));
+                ayuda.tooltip.style.left = `${left}px`;
+                ayuda.tooltip.style.top = `${top}px`;
+            }
+
+            function actualizarAyuda(ayuda) {
+                const visible = ayuda.hovering || ayuda.keyboardFocused || ayuda.touchPinned;
+                ayuda.tooltip.hidden = !visible;
+                ayuda.boton.setAttribute("aria-expanded", String(visible));
+                if (visible) colocarTooltip(ayuda);
+            }
+
+            function cancelarCierre(ayuda) {
+                window.clearTimeout(ayuda.closeTimer);
+                ayuda.closeTimer = null;
+            }
+
+            function cerrarAyuda(ayuda) {
+                cancelarCierre(ayuda);
+                ayuda.hovering = false;
+                ayuda.keyboardFocused = false;
+                ayuda.touchPinned = false;
+                actualizarAyuda(ayuda);
+            }
+
+            function abrirAyuda(ayuda, estado) {
+                ayudas.forEach(otraAyuda => {
+                    if (otraAyuda !== ayuda) cerrarAyuda(otraAyuda);
+                });
+                if (estado !== "touchPinned") ayuda.touchPinned = false;
+                ayuda[estado] = true;
+                actualizarAyuda(ayuda);
+            }
+
+            function esPunteroHover(event) {
+                return event.pointerType === "mouse" || event.pointerType === "pen";
+            }
+
+            function programarCierreHover(ayuda) {
+                cancelarCierre(ayuda);
+                ayuda.closeTimer = window.setTimeout(() => {
+                    ayuda.hovering = ayuda.boton.matches(":hover") ||
+                        (!ayuda.tooltip.hidden && ayuda.tooltip.matches(":hover"));
+                    actualizarAyuda(ayuda);
+                }, 180);
+            }
+
+            function configurarBotones(raiz) {
+                const botones = [];
+                if (raiz.nodeType === Node.ELEMENT_NODE && raiz.matches(".sistema-ayuda-boton")) {
+                    botones.push(raiz);
+                }
+                if (raiz.querySelectorAll) botones.push(...raiz.querySelectorAll(".sistema-ayuda-boton"));
+
+                botones.forEach(boton => {
+                    if (botonesConfigurados.has(boton)) return;
+                    const tooltip = document.getElementById(boton.getAttribute("aria-controls"));
+                    if (!tooltip) return;
+
+                    const ayuda = {
+                        boton,
+                        tooltip,
+                        hovering: false,
+                        keyboardFocused: false,
+                        touchPinned: false,
+                        pointerType: null,
+                        closeTimer: null
+                    };
+                    ayudas.push(ayuda);
+                    botonesConfigurados.add(boton);
+
+                    boton.addEventListener("pointerdown", event => {
+                        ayuda.pointerType = event.pointerType;
+                        if (event.pointerType === "touch") {
+                            ayuda.keyboardFocused = false;
+                            ayuda.hovering = false;
+                            actualizarAyuda(ayuda);
+                        }
+                    });
+                    boton.addEventListener("pointercancel", () => { ayuda.pointerType = null; });
+                    boton.addEventListener("pointerenter", event => {
+                        if (!esPunteroHover(event)) return;
+                        cancelarCierre(ayuda);
+                        abrirAyuda(ayuda, "hovering");
+                    });
+                    boton.addEventListener("pointerleave", event => {
+                        if (!esPunteroHover(event) || ayuda.tooltip.contains(event.relatedTarget)) return;
+                        programarCierreHover(ayuda);
+                    });
+                    tooltip.addEventListener("pointerenter", event => {
+                        if (!esPunteroHover(event)) return;
+                        cancelarCierre(ayuda);
+                        abrirAyuda(ayuda, "hovering");
+                    });
+                    tooltip.addEventListener("pointerleave", event => {
+                        if (!esPunteroHover(event) || ayuda.boton.contains(event.relatedTarget)) return;
+                        programarCierreHover(ayuda);
+                    });
+                    boton.addEventListener("focus", () => {
+                        if (ayuda.pointerType !== "touch" && boton.matches(":focus-visible")) {
+                            abrirAyuda(ayuda, "keyboardFocused");
+                        }
+                    });
+                    boton.addEventListener("blur", event => {
+                        if (ayuda.tooltip.contains(event.relatedTarget)) return;
+                        ayuda.keyboardFocused = false;
+                        actualizarAyuda(ayuda);
+                    });
+                    boton.addEventListener("click", event => {
+                        const pointerType = ayuda.pointerType;
+                        ayuda.pointerType = null;
+                        if (pointerType === "touch") {
+                            ayudas.forEach(otraAyuda => {
+                                if (otraAyuda !== ayuda) cerrarAyuda(otraAyuda);
+                            });
+                            ayuda.hovering = false;
+                            ayuda.keyboardFocused = false;
+                            ayuda.touchPinned = !ayuda.touchPinned;
+                            actualizarAyuda(ayuda);
+                        } else if (event.detail === 0) {
+                            abrirAyuda(ayuda, "keyboardFocused");
+                        }
+                    });
+                });
+            }
+
+            function retirarBotonesDesconectados(raiz) {
+                const botones = [];
+                if (raiz.nodeType === Node.ELEMENT_NODE && raiz.matches(".sistema-ayuda-boton")) {
+                    botones.push(raiz);
+                }
+                if (raiz.querySelectorAll) botones.push(...raiz.querySelectorAll(".sistema-ayuda-boton"));
+
+                botones.forEach(boton => {
+                    if (boton.isConnected) return;
+                    const indice = ayudas.findIndex(ayuda => ayuda.boton === boton);
+                    if (indice >= 0) {
+                        cancelarCierre(ayudas[indice]);
+                        ayudas.splice(indice, 1);
+                    }
+                    botonesConfigurados.delete(boton);
+                });
+            }
+
+            configurarBotones(document);
+            const observer = new MutationObserver(registros => {
+                registros.forEach(registro => {
+                    registro.removedNodes.forEach(retirarBotonesDesconectados);
+                    registro.addedNodes.forEach(configurarBotones);
+                });
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+
+            document.addEventListener("click", event => {
+                if (event.target.closest(".sistema-ayuda-label, .sistema-ayuda-tooltip")) return;
+                ayudas.forEach(ayuda => {
+                    ayuda.hovering = false;
+                    ayuda.touchPinned = false;
+                    cancelarCierre(ayuda);
+                    actualizarAyuda(ayuda);
+                });
+            });
+            document.addEventListener("keydown", event => {
+                if (event.key === "Escape") ayudas.forEach(cerrarAyuda);
+            });
+            const reajustarAbiertas = () => ayudas.forEach(ayuda => {
+                if (!ayuda.tooltip.hidden) colocarTooltip(ayuda);
+            });
+            window.addEventListener("resize", reajustarAbiertas);
+            document.addEventListener("scroll", reajustarAbiertas, true);
+        }
+
+        document.addEventListener("DOMContentLoaded", inicializarAyudasServicios, { once: true });
+
         function guardar() {
+            if (recibosEnProceso) {
+                const estado = document.getElementById("estadoGuardadoServicios");
+                if (estado) estado.textContent = "Espere a que termine la operación del recibo antes de guardar.";
+                return false;
+            }
+            const asociacionResuelta = validarAsociacionGeneracion();
             validarServicios();
             actualizarResultados();
             if (!validarFechasPeriodos()) return false;
@@ -2271,7 +3784,9 @@
             const estadoGuardado = document.getElementById("estadoGuardadoServicios");
             if (estadoGuardado) {
                 estadoGuardado.textContent = guardado
-                    ? "Captura conservada temporalmente para este usuario en esta sesión."
+                    ? asociacionResuelta
+                        ? "Captura conservada temporalmente para este usuario en esta sesión."
+                        : "Borrador conservado; resuelva el pendiente de generación antes de continuar."
                     : "No fue posible conservar la captura en esta sesión.";
             }
             return guardado;
@@ -2293,11 +3808,14 @@
             if (!validarFechasPeriodos()) return;
             if (!validarMinimosRegistros()) return;
             if (!validarPeriodosUnicosConsistente()) return;
+            if (!validarAsociacionGeneracion()) return;
             if (!guardar()) {
                 if (document.getElementById("estadoGuardadoServicios")?.textContent.startsWith("Hay periodos duplicados")) return;
                 alert("No fue posible conservar la captura local; no se avanzó al siguiente módulo.");
                 return;
             }
+            confirmarEstadosGuardadosServicios();
+            window.AEEHState?.confirmStageCompletion("servicios_electricos.html");
             window.location.href = "evaluacion_sitio.html";
 
         }
@@ -2315,6 +3833,10 @@
         }
 
         function cerrarSesion() {
+            if (recibosEnProceso) {
+                alert("Espere a que termine la operación del recibo antes de cerrar la sesión.");
+                return;
+            }
             if (confirm("¿Desea cerrar la sesión?")) {
                 sessionStorage.clear();
                 window.location.href = "index.html";

@@ -196,6 +196,62 @@
             background: white;
         }
 
+        .tipo-inmueble-label {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .tipo-inmueble-ayuda-boton {
+            flex: 0 0 auto;
+            border: 0;
+            padding: 2px 4px;
+            background: transparent;
+            color: #1565C0;
+            font-size: 17px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .tipo-inmueble-ayuda-boton:focus-visible,
+        .tipo-inmueble-manual:focus-visible {
+            outline: 2px solid #1565C0;
+            outline-offset: 2px;
+        }
+
+        .tipo-inmueble-tooltip {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            z-index: 20;
+            width: min(300px, calc(100vw - 48px));
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            background: white;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, .20);
+            color: #555;
+            font-size: 13px;
+            font-weight: normal;
+            line-height: 1.5;
+        }
+
+        .tipo-inmueble-tooltip[hidden] {
+            display: none;
+        }
+
+        .tipo-inmueble-manual {
+            display: inline-block;
+            margin-top: 10px;
+            color: #1565C0;
+            font-weight: 600;
+        }
+
+        .tipo-inmueble-manual[hidden] {
+            display: none;
+        }
+
         .readonly {
             background: #f0f0f0;
         }
@@ -483,7 +539,18 @@
                     <div class="grid">
 
                         <div class="campo">
-                            <label for="tipoInmueble">Tipo de inmueble</label>
+                            <div class="tipo-inmueble-label">
+                                <label for="tipoInmueble">Tipo de inmueble</label>
+                                <button id="ayudaTipoInmuebleBoton" class="tipo-inmueble-ayuda-boton" type="button"
+                                    aria-label="Ayuda sobre tipo de inmueble" aria-expanded="false"
+                                    aria-controls="ayudaTipoInmueble" aria-describedby="ayudaTipoInmueble">
+                                    ℹ️
+                                </button>
+                                <div id="ayudaTipoInmueble" class="tipo-inmueble-tooltip" role="tooltip" hidden>
+                                    <span>Seleccione la categoría que mejor describa el inmueble evaluado, considerando su uso o función principal. Si ninguna corresponde, seleccione «Otro».</span>
+                                    <a id="manualTipoInmueble" class="tipo-inmueble-manual" hidden>Consultar manual de usuario</a>
+                                </div>
+                            </div>
 
                             <select id="tipoInmueble" class="input-select" aria-describedby="ayudaTipoInmueble">
                                 <option value="">Seleccione...</option>
@@ -496,9 +563,6 @@
                                 <option>Protección civil</option>
                                 <option>Otro</option>
                             </select>
-                            <small id="ayudaTipoInmueble" class="app-photo-help">
-                                Seleccione la categoría que mejor describa el inmueble evaluado, considerando su uso o función principal. Si ninguna corresponde, seleccione «Otro».
-                            </small>
 
                         </div>
 
@@ -587,6 +651,43 @@
     </div>
 
     <script>
+
+        const RUTA_MANUAL_USUARIO = "";
+
+        document.addEventListener("DOMContentLoaded", function () {
+            const botonAyuda = document.getElementById("ayudaTipoInmuebleBoton");
+            const tooltip = document.getElementById("ayudaTipoInmueble");
+            const enlaceManual = document.getElementById("manualTipoInmueble");
+
+            if (RUTA_MANUAL_USUARIO) {
+                enlaceManual.href = RUTA_MANUAL_USUARIO;
+                enlaceManual.target = "_blank";
+                enlaceManual.rel = "noopener noreferrer";
+                enlaceManual.hidden = false;
+            }
+
+            function cerrarAyuda(devolverFoco = false) {
+                tooltip.hidden = true;
+                botonAyuda.setAttribute("aria-expanded", "false");
+                if (devolverFoco) botonAyuda.focus();
+            }
+
+            botonAyuda.addEventListener("click", function () {
+                const mostrar = tooltip.hidden;
+                tooltip.hidden = !mostrar;
+                botonAyuda.setAttribute("aria-expanded", String(mostrar));
+            });
+
+            document.addEventListener("click", function (event) {
+                if (!event.target.closest(".tipo-inmueble-label")) cerrarAyuda();
+            });
+
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape" && !tooltip.hidden) {
+                    cerrarAyuda(true);
+                }
+            });
+        });
 
         let temporizadorMensajeDatosGenerales;
 
@@ -678,6 +779,7 @@
 
         function continuar() {
             if (!guardar()) return;
+            window.AEEHState?.confirmStageCompletion("datos_generales.html");
             document.querySelectorAll(".acciones button").forEach(boton => boton.disabled = true);
             window.setTimeout(() => {
                 window.location.href = 'geolocalizacion.html';

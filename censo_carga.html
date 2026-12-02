@@ -522,7 +522,7 @@
                         Descargue el libro oficial o cargue una copia completada. La plataforma lee las hojas del XLSX y calcula los valores a partir de datos capturados.
                     </p>
 
-                    <button class="btn" style="background:#1565C0;color:white;" onclick="descargarFormato()">
+                    <button class="btn btn-descarga" onclick="descargarFormato()">
                         Descargar Formato
                     </button>
 
@@ -544,14 +544,9 @@
 
                     <br>
 
-                    <button id="procesarArchivoBtn" class="btn btn-guardar" onclick="procesarArchivo()">
+                    <button id="procesarArchivoBtn" class="btn btn-accion-secundaria" onclick="procesarArchivo()">
                         Procesar Archivo
                     </button>
-
-                </div>
-
-                <div class="card" id="estadoArchivo">
-                    <h3>Estado del archivo</h3>
                     <p id="estadoCenso" role="status" aria-live="polite">Sin archivo procesado.</p>
                     <p id="detalleCenso" class="texto-ayuda"></p>
                 </div>

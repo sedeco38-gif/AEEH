@@ -409,6 +409,150 @@
         return `censo_${sectionId}_${rowId}_${key}`;
     }
 
+    function numericRowId(value) {
+        if (typeof value !== "string" && typeof value !== "number") return null;
+        const text = String(value);
+        if (!/^\d+$/.test(text)) return null;
+        const numeric = Number(text);
+        return Number.isSafeInteger(numeric) && numeric > 0 ? numeric : null;
+    }
+
+    function nextSectionRowId(rowIds) {
+        const ids = Array.isArray(rowIds) ? rowIds : [];
+        const used = new Set(ids.map(id => String(id)));
+        const maximum = ids.reduce((currentMax, id) => Math.max(currentMax, numericRowId(id) || 0), 0);
+        let candidate = maximum < Number.MAX_SAFE_INTEGER ? maximum + 1 : 1;
+
+        while (used.has(String(candidate))) {
+            candidate = candidate < Number.MAX_SAFE_INTEGER ? candidate + 1 : 1;
+        }
+
+        return String(candidate);
+    }
+
+    function normalizeSectionRows(rows) {
+        if (!Array.isArray(rows)) return { rows: [], changed: false };
+
+        const rowIds = rows.map(row => row && typeof row === "object" && !Array.isArray(row) ? row.id : undefined);
+        const validIds = rowIds.map(numericRowId);
+        const reservedIds = new Set(rowIds
+            .filter((id, index) => validIds[index] !== null)
+            .map(id => String(id)));
+        const maximum = validIds.reduce((currentMax, id) => Math.max(currentMax, id || 0), 0);
+        let nextCandidate = maximum < Number.MAX_SAFE_INTEGER ? maximum + 1 : 1;
+        const seenIds = new Set();
+        let changed = false;
+
+        const normalizedRows = rows.map((row, index) => {
+            const originalId = rowIds[index];
+            const idKey = String(originalId);
+            if (validIds[index] !== null && !seenIds.has(idKey)) {
+                seenIds.add(idKey);
+                return row;
+            }
+
+            while (reservedIds.has(String(nextCandidate)) || seenIds.has(String(nextCandidate))) {
+                nextCandidate = nextCandidate < Number.MAX_SAFE_INTEGER ? nextCandidate + 1 : 1;
+            }
+
+            const newId = String(nextCandidate);
+            seenIds.add(newId);
+            reservedIds.add(newId);
+            nextCandidate = nextCandidate < Number.MAX_SAFE_INTEGER ? nextCandidate + 1 : 1;
+            changed = true;
+
+            if (row && typeof row === "object" && !Array.isArray(row)) {
+                return { ...row, id: newId };
+            }
+            return { id: newId, data: row === null || row === undefined ? {} : { value: row } };
+        });
+
+        return { rows: normalizedRows, changed };
+    }
+
+    function normalizeCensusRows(census) {
+        if (!census?.sections || typeof census.sections !== "object" || Array.isArray(census.sections)) {
+            return { census, changed: false, repairedSections: [] };
+        }
+
+        let sections = census.sections;
+        let changed = false;
+        const repairedSections = [];
+        Object.entries(census.sections).forEach(([sectionId, sectionData]) => {
+            if (!sectionData || typeof sectionData !== "object" || !Array.isArray(sectionData.rows)) return;
+            const normalized = normalizeSectionRows(sectionData.rows);
+            if (!normalized.changed) return;
+            if (!changed) sections = { ...sections };
+            sections[sectionId] = { ...sectionData, rows: normalized.rows };
+            repairedSections.push(sectionId);
+            changed = true;
+        });
+
+        return changed
+            ? { census: { ...census, sections }, changed: true, repairedSections }
+            : { census, changed: false, repairedSections };
+    }
+
+    function stableSerializeCensus(value) {
+        if (Array.isArray(value)) return `[${value.map(stableSerializeCensus).join(",")}]`;
+        if (value && typeof value === "object") {
+            return `{${Object.keys(value).sort().map(key =>
+                `${JSON.stringify(key)}:${stableSerializeCensus(value[key])}`
+            ).join(",")}}`;
+        }
+        if (value === undefined) return '"[undefined]"';
+        return JSON.stringify(value);
+    }
+
+    function sameCensusExceptRowIds(first, second) {
+        const withoutInternalRowIds = census => {
+            if (!census || typeof census !== "object" || Array.isArray(census)) return census;
+            const sections = {};
+            Object.entries(census.sections || {}).forEach(([sectionId, section]) => {
+                if (!section || typeof section !== "object" || !Array.isArray(section.rows)) {
+                    sections[sectionId] = section;
+                    return;
+                }
+                const calculatedKeys = new Set(
+                    (sectionById.get(sectionId)?.columns || [])
+                        .filter(column => column[3] === "calculated")
+                        .map(column => column[1])
+                );
+                sections[sectionId] = {
+                    ...section,
+                    rows: section.rows.map(row => {
+                        if (!row || typeof row !== "object" || Array.isArray(row)) return row;
+                        const rowWithoutId = { ...row };
+                        delete rowWithoutId.id;
+                        if (rowWithoutId.data && typeof rowWithoutId.data === "object" &&
+                            !Array.isArray(rowWithoutId.data)) {
+                            rowWithoutId.data = { ...rowWithoutId.data };
+                            calculatedKeys.forEach(key => delete rowWithoutId.data[key]);
+                        }
+                        return rowWithoutId;
+                    })
+                };
+            });
+            return { ...census, sections };
+        };
+
+        return stableSerializeCensus(withoutInternalRowIds(first)) ===
+            stableSerializeCensus(withoutInternalRowIds(second));
+    }
+
+    function valuesForCensusRow(row) {
+        if (!row || typeof row !== "object" || Array.isArray(row)) return {};
+        if (row.data && typeof row.data === "object" && !Array.isArray(row.data)) return row.data;
+        if (row.values && typeof row.values === "object" && !Array.isArray(row.values)) return row.values;
+        const { id, requiresCompletion, ...values } = row;
+        return values;
+    }
+
+    function normalizeRowIdList(rowIds) {
+        const rows = (Array.isArray(rowIds) ? rowIds : []).map(id => ({ id }));
+        return normalizeSectionRows(rows).rows.map(row => String(row.id));
+    }
+
     function ensureResultField(section, key) {
         const id = `censoResultado_${section.id}_${key}`;
         let field = document.getElementById(id);
@@ -441,7 +585,7 @@
         input.id = rowFieldId(section.id, rowId, field[1]);
         input.dataset.field = field[1];
         input.dataset.appStateIgnore = "true";
-        input.setAttribute("aria-label", `${section.name}, fila ${rowId}: ${field[2]}`);
+        input.setAttribute("aria-label", `${section.sheet}, fila ${rowId}: ${field[2]}`);
         if (field[3] === "calculated") {
             input.type = "text";
             input.readOnly = true;
@@ -458,7 +602,7 @@
         return input;
     }
 
-    function createSectionCard(section, rowIds, rows = []) {
+    function createSectionCard(section, rows = []) {
         const card = document.createElement("section");
         card.className = "card censo-seccion";
         card.id = `seccionCenso_${section.id}`;
@@ -466,7 +610,7 @@
         card.dataset.sectionPresent = censusStore.services[activeServiceId]?.sections?.[section.id]?.present ? "true" : "false";
 
         const title = document.createElement("h3");
-        title.textContent = section.name;
+        title.textContent = section.sheet;
         const reviewFieldset = document.createElement("fieldset");
         reviewFieldset.className = "censo-revision-categoria";
         const reviewLegend = document.createElement("legend");
@@ -547,10 +691,9 @@
         });
 
         card.append(title, reviewFieldset, reviewStatus, status, addButton, tableWrap, resultFields);
-        const dataById = new Map((rows || []).map(row => [String(row.id), row.data || {}]));
-        rowIds.forEach(rowId => {
-            const data = dataById.get(String(rowId)) || {};
-            body.appendChild(createDataRow(section, rowId, data));
+        const normalizedRows = normalizeSectionRows(rows).rows;
+        normalizedRows.forEach(row => {
+            body.appendChild(createDataRow(section, String(row.id), valuesForCensusRow(row), row));
         });
         updateSection(section, card);
         return card;
@@ -566,11 +709,18 @@
         }
         const rows = Array.from(card.querySelectorAll("tbody tr[data-censo-row]"));
         const rowsWithData = rows.filter(row => rowIsPopulated(section, row));
+        const explicitlyEmptyRows = rows.filter(row =>
+            row.dataset.requiresCompletion === "true" && !rowIsPopulated(section, row)
+        );
         const incompleteRows = rowsWithData.filter(row => !rowIsComplete(section, row));
         if (review.equipmentPresent === false) {
-            status.textContent = rowsWithData.length
-                ? "Revisión inconsistente: se declaró que no hay equipos, pero existen filas con datos. Corrija la declaración o elimine esas filas."
+            status.textContent = rowsWithData.length || explicitlyEmptyRows.length
+                ? "Revisión inconsistente: se declaró que no hay equipos, pero existen filas capturadas o agregadas. Corrija la declaración o elimine esas filas."
                 : "Revisada sin equipos.";
+            return;
+        }
+        if (explicitlyEmptyRows.length) {
+            status.textContent = `Hay ${explicitlyEmptyRows.length} fila(s) agregada(s) vacía(s). Complete o elimine esas filas.`;
             return;
         }
         if (!rowsWithData.length) {
@@ -582,10 +732,11 @@
         }
     }
 
-    function createDataRow(section, rowId, data = {}) {
+    function createDataRow(section, rowId, data = {}, rowMetadata = {}) {
         const row = document.createElement("tr");
         row.dataset.censoRow = "true";
         row.dataset.rowId = String(rowId);
+        row.dataset.requiresCompletion = rowMetadata.requiresCompletion === true ? "true" : "false";
         section.columns.forEach(field => {
             const cell = document.createElement("td");
             const input = getRowInput(section, rowId, field);
@@ -602,7 +753,7 @@
         removeButton.style.background = "#616161";
         removeButton.style.color = "white";
         removeButton.textContent = "Eliminar";
-        removeButton.setAttribute("aria-label", `Eliminar fila ${rowId} de ${section.name}`);
+        removeButton.setAttribute("aria-label", `Eliminar fila ${rowId} de ${section.sheet}`);
         actionCell.appendChild(removeButton);
         row.appendChild(actionCell);
         recalculateRow(section, row);
@@ -737,7 +888,7 @@
             card.className = "card";
             card.dataset.resultSection = section.id;
             const title = document.createElement("h4");
-            title.textContent = section.name;
+            title.textContent = section.sheet;
             card.appendChild(title);
             const description = document.createElement("p");
             description.dataset.resultText = "true";
@@ -774,7 +925,7 @@
         card.id = `seccionCenso_${section.id}`;
         card.dataset.section = section.id;
         const heading = document.createElement("h3");
-        heading.textContent = section.name;
+        heading.textContent = section.sheet;
         const state = document.createElement("p");
         state.id = `estadoSeccion_${section.id}`;
         state.className = "app-photo-help";
@@ -823,25 +974,28 @@
         });
 
         card.append(heading, state, add, wrapper, resultsState);
-        if (dataRows.length) {
-            dataRows.forEach(row => tbody.appendChild(createRow(section, row.id, row.data)));
+        if (Array.isArray(dataRows) && dataRows.length) {
+            normalizeSectionRows(dataRows).rows.forEach(row => {
+                tbody.appendChild(createRow(section, String(row.id), valuesForCensusRow(row), row));
+            });
         } else {
-            rowIds.forEach(rowId => tbody.appendChild(createRow(section, rowId)));
+            normalizeRowIdList(rowIds).forEach(rowId => tbody.appendChild(createRow(section, rowId, {}, { requiresCompletion: true })));
         }
         return card;
     }
 
-    function createRow(section, rowId, data = {}) {
+    function createRow(section, rowId, data = {}, rowMetadata = {}) {
         const row = document.createElement("tr");
         row.dataset.censoRow = "true";
         row.dataset.rowId = String(rowId);
+        row.dataset.requiresCompletion = rowMetadata.requiresCompletion === true ? "true" : "false";
         section.columns.forEach(field => {
             const cell = document.createElement("td");
             const input = document.createElement("input");
             input.id = rowInputId(section.id, rowId, field[1]);
             input.dataset.field = field[1];
             input.dataset.appStateIgnore = "true";
-            input.setAttribute("aria-label", `${section.name}, fila ${rowId}: ${field[2]}`);
+            input.setAttribute("aria-label", `${section.sheet}, fila ${rowId}: ${field[2]}`);
             if (field[3] === "calculated") {
                 input.type = "text";
                 input.readOnly = true;
@@ -868,7 +1022,7 @@
         remove.style.background = "#616161";
         remove.style.color = "white";
         remove.textContent = "Eliminar";
-        remove.setAttribute("aria-label", `Eliminar fila ${rowId} de ${section.name}`);
+        remove.setAttribute("aria-label", `Eliminar fila ${rowId} de ${section.sheet}`);
         actionCell.appendChild(remove);
         row.appendChild(actionCell);
         recalculateRow(section, row);
@@ -1043,7 +1197,7 @@
                 item.className = "card";
                 item.dataset.resultSection = section.id;
                 const title = document.createElement("h4");
-                title.textContent = section.name;
+                title.textContent = section.sheet;
                 const details = document.createElement("p");
                 details.dataset.resultText = "true";
                 item.append(title, details);
@@ -1076,7 +1230,7 @@
         const card = document.getElementById(`seccionCenso_${section.id}`);
         if (!card) return;
         const body = card.querySelector("tbody");
-        body.replaceChildren(...rowIds.map(rowId => createRow(section, rowId)));
+        body.replaceChildren(...normalizeRowIdList(rowIds).map(rowId => createRow(section, rowId, {}, { requiresCompletion: true })));
         updateSection(section, card);
     }
 
@@ -1090,12 +1244,13 @@
         }
         const body = card.querySelector("tbody");
         const existing = Array.from(body.querySelectorAll("tr[data-censo-row]"))
-            .map(row => Number(row.dataset.rowId))
-            .filter(Number.isFinite);
-        const rowId = requestedId || String((existing.length ? Math.max(...existing) : 0) + 1);
-        body.appendChild(createRow(section, rowId, data || {}));
+            .map(row => String(row.dataset.rowId));
+        const requested = requestedId === null || requestedId === undefined ? "" : String(requestedId);
+        const canUseRequestedId = numericRowId(requested) !== null && !existing.includes(requested);
+        const rowId = canUseRequestedId ? requested : nextSectionRowId(existing);
+        body.appendChild(createRow(section, rowId, data || {}, { requiresCompletion: true }));
         updateSection(section, card);
-        if (!requestedId) window.AEEHState?.save();
+        if (!canUseRequestedId) window.AEEHState?.save();
     }
 
     function formatNumber(value) {
@@ -1135,8 +1290,39 @@
         }
     }
 
-    function persistCensusStore(store = censusStore) {
-        return Boolean(window.AEEHState?.setModuleData("censo_carga.html", CENSUS_DATA_KEY, store));
+    function persistCensusStore(store = censusStore, options = {}) {
+        return Boolean(window.AEEHState?.setModuleData("censo_carga.html", CENSUS_DATA_KEY, store, options));
+    }
+
+    function technicalServiceSelectionChange() {
+        const selector = document.getElementById("servicioCensoSeleccionado");
+        if (!selector || !window.AEEHState?.getModuleFields) return [];
+        const saved = window.AEEHState.getModuleFields("censo_carga.html") || {};
+        const previousValue = String(saved.servicioCensoSeleccionado ?? "");
+        const nextValue = String(selector.value ?? "");
+        return previousValue !== nextValue
+            ? [{ key: "id:servicioCensoSeleccionado", previousValue, nextValue }]
+            : [];
+    }
+
+    function saveServiceViewMetadata(previousRowIds) {
+        const technicalFieldChanges = [];
+        SECTIONS.forEach(section => {
+            const field = document.getElementById(`censoRows_${section.id}`);
+            if (!field) return;
+            const previousValue = String(previousRowIds.get(section.id) ?? "");
+            const nextValue = String(field.value ?? "");
+            if (previousValue !== nextValue) {
+                technicalFieldChanges.push({
+                    key: `id:censoRows_${section.id}`,
+                    previousValue,
+                    nextValue
+                });
+            }
+        });
+        technicalFieldChanges.push(...technicalServiceSelectionChange());
+        if (!technicalFieldChanges.length || !window.AEEHState?.save) return true;
+        return Boolean(window.AEEHState.save(null, { technicalFieldChanges }));
     }
 
     function getServiceDirectory() {
@@ -1297,17 +1483,180 @@
     }
 
     function censusHasInformation(census) {
-        return Boolean(census?.fileName) || summarizeCensus(census).records > 0 ||
-            summarizeCensus(census).incomplete > 0;
+        const hasReview = Object.values(census?.categoryReview || {}).some(review => review?.reviewed === true);
+        const summary = summarizeCensus(census);
+        const hasRows = Object.values(census?.sections || {}).some(section =>
+            Array.isArray(section?.rows) && section.rows.some(row => {
+                const values = valuesForCensusRow(row);
+                return row?.requiresCompletion === true ||
+                    Object.values(values).some(value => String(value ?? "").trim() !== "");
+            })
+        );
+        return Boolean(census?.fileName) || summary.records > 0 || summary.incomplete > 0 || hasReview || hasRows;
+    }
+
+    function countReviewedCategories(census) {
+        return SECTIONS.filter(section => census?.categoryReview?.[section.id]?.reviewed === true).length;
+    }
+
+    function validatePersistedCensusForService(census, serviceIndex, serviceId) {
+        const issues = [];
+        if (!census || typeof census !== "object" || !census.sections || typeof census.sections !== "object" || Array.isArray(census.sections)) {
+            return [`Servicio ${serviceIndex}: no tiene un Censo persistido verificable.`];
+        }
+        if (census.serviceId && String(census.serviceId) !== String(serviceId)) {
+            issues.push(`Servicio ${serviceIndex}: la identidad guardada del Censo no coincide con su servicio activo.`);
+        }
+
+        SECTIONS.forEach(section => {
+            const label = section.sheet;
+            const review = census.categoryReview?.[section.id];
+            const sectionData = census.sections[section.id];
+            let rows = [];
+            if (sectionData !== undefined) {
+                if (!sectionData || typeof sectionData !== "object" || !Array.isArray(sectionData.rows)) {
+                    issues.push(`Servicio ${serviceIndex}, ${label}: los registros no tienen un formato verificable.`);
+                } else {
+                    rows = sectionData.rows;
+                }
+            }
+
+            if (review?.reviewed !== true || typeof review.equipmentPresent !== "boolean") {
+                issues.push(`Servicio ${serviceIndex}, ${label}: falta una revisión explícita.`);
+                return;
+            }
+
+            let completeRecords = 0;
+            let incompleteRows = 0;
+            let hasAnyRowData = false;
+            let invalidRows = false;
+            rows.forEach((row, rowIndex) => {
+                if (!row || typeof row !== "object" || Array.isArray(row)) {
+                    issues.push(`Servicio ${serviceIndex}, ${label}, fila ${rowIndex + 1}: registro no verificable.`);
+                    invalidRows = true;
+                    return;
+                }
+                if (row.requiresCompletion !== undefined && typeof row.requiresCompletion !== "boolean") {
+                    issues.push(`Servicio ${serviceIndex}, ${label}, fila ${rowIndex + 1}: la marca de fila agregada no es válida.`);
+                    invalidRows = true;
+                }
+                const values = valuesForCensusRow(row);
+                const calculatedKeys = new Set(section.columns
+                    .filter(column => column[3] === "calculated")
+                    .map(column => column[1]));
+                const hasInput = Object.entries(values).some(([key, value]) =>
+                    !calculatedKeys.has(key) && String(value ?? "").trim() !== ""
+                );
+                const explicitEmpty = row.requiresCompletion === true && !hasInput;
+                if (!hasInput && !explicitEmpty) return;
+                hasAnyRowData = true;
+                if (explicitEmpty) {
+                    incompleteRows++;
+                    issues.push(`Servicio ${serviceIndex}, ${label}, fila ${rowIndex + 1}: complete o elimine la fila agregada vacía.`);
+                    return;
+                }
+                const requiredKeys = requiredKeysForSection(section);
+                const missing = requiredKeys.filter(key =>
+                    String(values[key] ?? "").trim() === "" || !Number.isFinite(Number(values[key]))
+                );
+                if (missing.length) {
+                    incompleteRows++;
+                    issues.push(`Servicio ${serviceIndex}, ${label}, fila ${rowIndex + 1}: faltan datos obligatorios (${missing.join(", ")}).`);
+                    return;
+                }
+                completeRecords++;
+            });
+
+            if (review.equipmentPresent === false) {
+                if (hasAnyRowData) {
+                    issues.push(`Servicio ${serviceIndex}, ${label}: se indicó que no hay equipos, pero quedan registros o filas agregadas.`);
+                }
+                return;
+            }
+            if (completeRecords === 0 && !incompleteRows && !invalidRows) {
+                issues.push(`Servicio ${serviceIndex}, ${label}: se declaró que hay equipos, pero falta al menos un registro completo.`);
+            }
+        });
+
+        Object.entries(census.sections).forEach(([sectionId, sectionData]) => {
+            if (sectionById.has(sectionId)) return;
+            const rows = Array.isArray(sectionData?.rows) ? sectionData.rows : [];
+            const hasData = rows.some(row => {
+                const values = valuesForCensusRow(row);
+                return Object.values(values).some(value => String(value ?? "").trim() !== "");
+            });
+            if (hasData || sectionData?.present === true) {
+                issues.push(`Servicio ${serviceIndex}: existe información en una categoría no reconocida (${sectionId}).`);
+            }
+        });
+        return issues;
+    }
+
+    function validatePersistedCensusCompletion() {
+        const issues = [];
+        if (!window.AEEHState?.getModuleFields || !window.AEEHState?.getModuleData) {
+            return ["No está disponible la lectura del estado persistido."];
+        }
+        const serviceFields = window.AEEHState.getModuleFields("servicios_electricos.html") || {};
+        const serviceCount = Number.parseInt(serviceFields.cantidadMedidores, 10);
+        if (!Number.isInteger(serviceCount) || serviceCount < 1 || serviceCount > 50) {
+            return ["Registre al menos un servicio eléctrico con una cantidad válida antes de completar el Censo."];
+        }
+
+        const identityState = window.AEEHState.getModuleData("servicios_electricos.html", "identidadesServicios");
+        const activeByIndex = identityState?.activeByIndex;
+        if (!identityState || typeof identityState !== "object" || !activeByIndex || typeof activeByIndex !== "object" || Array.isArray(activeByIndex)) {
+            return ["No se pudo verificar el directorio de identidades de los servicios eléctricos."];
+        }
+        if (Number(identityState.activeCount) !== serviceCount) {
+            issues.push("La cantidad de servicios no coincide con el directorio de identidades activo.");
+        }
+
+        const serviceIds = new Set();
+        const activeServices = [];
+        for (let index = 1; index <= serviceCount; index++) {
+            const serviceId = String(serviceFields[`servicioIdentidad_${index}`] || "").trim();
+            const directoryId = String(activeByIndex[index] || "").trim();
+            if (!serviceId || !directoryId || serviceId !== directoryId) {
+                issues.push(`Servicio ${index}: falta una identidad persistida válida y coincidente.`);
+                continue;
+            }
+            if (serviceIds.has(serviceId)) {
+                issues.push(`Servicio ${index}: la identidad está duplicada entre servicios activos.`);
+                continue;
+            }
+            serviceIds.add(serviceId);
+            activeServices.push({ index, serviceId });
+        }
+
+        const censusStorePersisted = window.AEEHState.getModuleData("censo_carga.html", CENSUS_DATA_KEY);
+        if (!censusStorePersisted || censusStorePersisted.version !== 1 ||
+            !censusStorePersisted.services || typeof censusStorePersisted.services !== "object" ||
+            Array.isArray(censusStorePersisted.services)) {
+            activeServices.forEach(service => {
+                issues.push(`Servicio ${service.index}: no hay un Censo persistido para verificar sus ocho categorías.`);
+            });
+            return issues;
+        }
+        activeServices.forEach(service => {
+            issues.push(...validatePersistedCensusForService(
+                censusStorePersisted.services[service.serviceId],
+                service.index,
+                service.serviceId
+            ));
+        });
+        return issues;
     }
 
     function censusForService(service) {
         const census = censusStore.services[service.id];
         if (!census) return null;
-        census.serviceId = service.id;
-        census.serviceIndex = service.index;
-        census.serviceNumber = service.serviceNumber;
-        return census;
+        return {
+            ...census,
+            serviceId: census.serviceId || service.id,
+            serviceIndex: service.index,
+            serviceNumber: service.serviceNumber
+        };
     }
 
     function updateServiceSelector(preferredServiceId = "") {
@@ -1350,7 +1699,9 @@
             renderCensusForService();
         }
         renderPendingAssignments();
-        if (window.AEEHState && !window.AEEHState.save()) {
+        if (window.AEEHState && !window.AEEHState.save(null, {
+            technicalFieldChanges: technicalServiceSelectionChange()
+        })) {
             document.getElementById("estadoServicioCenso").textContent =
                 "No se pudo guardar la selección del servicio en el estado del módulo.";
         }
@@ -1360,33 +1711,74 @@
         const container = document.getElementById("seccionesCenso");
         const resultsCard = document.getElementById("resultadosCenso");
         const results = document.getElementById("resumenSeccionesCenso");
+        const previousRowIds = new Map(SECTIONS.map(section => [
+            section.id,
+            String(document.getElementById(`censoRows_${section.id}`)?.value ?? "")
+        ]));
         container.replaceChildren();
         results.replaceChildren();
         if (!activeServiceId) {
+            SECTIONS.forEach(section => {
+                const field = document.getElementById(`censoRows_${section.id}`);
+                if (field) field.value = "";
+            });
+            if (!saveServiceViewMetadata(previousRowIds)) {
+                console.warn("No fue posible guardar los campos de referencia del Censo.");
+            }
             resultsCard.hidden = true;
             return;
         }
         const service = availableServices.find(item => item.id === activeServiceId);
-        const census = service ? censusForService(service) : null;
-        if (!census) {
-            document.getElementById("estadoCenso").textContent = "Sin Censo guardado para el servicio seleccionado.";
-            document.getElementById("detalleCenso").textContent = "Puede importar el formato oficial o agregar registros desde una sección después de procesar un libro.";
-            resultsCard.hidden = true;
-            return;
+        let census = service ? censusForService(service) : null;
+        const hasPersistedCensus = Boolean(census);
+        if (!census && service) {
+            census = {
+                serviceId: service.id,
+                serviceIndex: service.index,
+                serviceNumber: service.serviceNumber,
+                sections: {},
+                categoryReview: {}
+            };
+        }
+        if (!census) return;
+        let repairFailed = false;
+        const normalizedCensus = normalizeCensusRows(census);
+        if (normalizedCensus.changed) {
+            census = normalizedCensus.census;
+            const nextStore = {
+                ...censusStore,
+                services: { ...censusStore.services, [service.id]: census }
+            };
+            if (!persistCensusStore(nextStore, { affectsCompletion: false })) {
+                repairFailed = true;
+                console.warn(`No fue posible persistir la reparación de identificadores del Censo de ${service.label}.`);
+                document.getElementById("estadoCenso").textContent =
+                    `No se pudo guardar la reparación técnica del Censo de ${service.label}. Revise y guarde de nuevo antes de continuar.`;
+            } else {
+                censusStore = nextStore;
+            }
         }
         SECTIONS.forEach(section => {
             const sectionData = census.sections?.[section.id];
             const rows = sectionData?.present ? sectionData.rows || [] : [];
-            const rowIds = rows.map(row => String(row.id));
-            const card = createSectionCard(section, rowIds, rows);
+            const card = createSectionCard(section, rows);
             container.appendChild(card);
             updateSection(section, card);
         });
+        if (!saveServiceViewMetadata(previousRowIds)) {
+            console.warn("No fue posible guardar los campos de referencia del Censo.");
+        }
         const summary = summarizeCensus(census);
-        document.getElementById("estadoCenso").textContent =
-            `Censo de ${service.label}${census.fileName ? ` · ${census.fileName}` : ""}.`;
-        document.getElementById("detalleCenso").textContent =
-            `${summary.records} registro(s) completo(s); ${summary.incomplete} fila(s) incompleta(s) excluida(s). El archivo original debe seleccionarse de nuevo para reprocesarlo.`;
+        document.getElementById("estadoCenso").textContent = hasPersistedCensus
+            ? `Censo de ${service.label}${census.fileName ? ` · ${census.fileName}` : ""}.`
+            : `Aún no hay un Censo guardado para ${service.label}. Revise las ocho categorías o importe el formato oficial.`;
+        if (repairFailed) {
+            document.getElementById("estadoCenso").textContent =
+                `No se pudo guardar la reparación técnica del Censo de ${service.label}. Guarde de nuevo antes de continuar.`;
+        }
+        document.getElementById("detalleCenso").textContent = hasPersistedCensus
+            ? `${summary.records} registro(s) completo(s); ${summary.incomplete} fila(s) incompleta(s) excluida(s). ${countReviewedCategories(census)} de ${SECTIONS.length} categorías revisadas. El archivo original debe seleccionarse de nuevo para reprocesarlo.`
+            : `Las decisiones de revisión se guardarán por categoría. Puede agregar registros o importar el formato oficial.`;
         resultsCard.hidden = false;
     }
 
@@ -1416,7 +1808,8 @@
             const row = document.createElement("div");
             row.className = "grid";
             const label = document.createElement("p");
-            label.textContent = `${item.label}: ${summarizeCensus(item.census).records} registro(s) completo(s), ${summarizeCensus(item.census).incomplete} incompleto(s).`;
+            const summary = summarizeCensus(item.census);
+            label.textContent = `${item.label}: ${summary.records} registro(s) completo(s), ${summary.incomplete} incompleto(s), ${countReviewedCategories(item.census)} categoría(s) revisada(s).`;
             row.appendChild(label);
             if (availableServices.length) {
                 const select = document.createElement("select");
@@ -1441,22 +1834,26 @@
         if (!service) return false;
         const previous = censusStore.services[activeServiceId] || { sections: {} };
         const sections = {};
+        let normalizedIds = false;
         document.querySelectorAll("#seccionesCenso .censo-seccion").forEach(card => {
             const section = sectionById.get(card.dataset.section);
             if (!section) return;
             const rows = Array.from(card.querySelectorAll("tbody tr[data-censo-row]"), row => ({
                 id: String(row.dataset.rowId),
-                data: rowValues(section, row)
+                data: rowValues(section, row),
+                ...(row.dataset.requiresCompletion === "true" ? { requiresCompletion: true } : {})
             }));
             if (card.dataset.sectionPresent !== "true" && !rows.length) return;
+            const normalized = normalizeSectionRows(rows);
+            normalizedIds = normalizedIds || normalized.changed;
             sections[section.id] = {
                 present: true,
-                rows
+                rows: normalized.rows
             };
         });
         const census = {
             ...previous,
-            serviceId: service.id,
+            serviceId: previous.serviceId || service.id,
             serviceIndex: service.index,
             serviceNumber: service.serviceNumber,
             sections,
@@ -1466,12 +1863,26 @@
             ...censusStore,
             services: { ...censusStore.services, [service.id]: census }
         };
-        if (!window.AEEHState?.save() || !persistCensusStore(nextStore)) {
+        const technicalIdRepairOnly = normalizedIds && sameCensusExceptRowIds(previous, census);
+        if (!window.AEEHState?.save(null, {
+            technicalFieldChanges: technicalServiceSelectionChange()
+        }) || !persistCensusStore(
+            nextStore,
+            technicalIdRepairOnly ? { affectsCompletion: false } : {}
+        )) {
             document.getElementById("estadoCenso").textContent =
                 "No se pudo guardar el Censo en el almacenamiento de esta sesión. Los cambios actuales solo permanecen en pantalla.";
+            document.querySelectorAll("#seccionesCenso .censo-seccion").forEach(card => {
+                const status = card.querySelector(`#estadoRevision_${card.dataset.section}`);
+                if (status) status.textContent = "No se pudo guardar esta revisión; el estado no está confirmado.";
+            });
             return false;
         }
         censusStore = nextStore;
+        document.querySelectorAll("#seccionesCenso .censo-seccion").forEach(card => {
+            const section = sectionById.get(card.dataset.section);
+            if (section) updateCategoryReviewStatus(section, card);
+        });
         return true;
     }
 
@@ -1622,7 +2033,7 @@
             const currentService = availableServices.find(service => service.id === activeServiceId);
             const existingCensus = censusStore.services[activeServiceId];
             if (existingCensus && censusHasInformation(existingCensus) &&
-                !window.confirm(`El Censo de ${currentService.label} ya contiene información. ¿Desea reemplazar únicamente este Censo?`)) {
+                !window.confirm(`El Censo de ${currentService.label} ya contiene información o revisiones por categoría. ¿Desea reemplazar únicamente este Censo? Si continúa, deberá revisar nuevamente las ocho categorías; si cancela, se conservará el Censo actual.`)) {
                 status.textContent = "Importación cancelada; se conservó el Censo existente.";
                 return;
             }
@@ -1636,7 +2047,11 @@
                 serviceNumber: currentService.serviceNumber,
                 fileName: file.name,
                 sheetNames: workbook.sheetNames,
-                sections: importedSections
+                sections: importedSections,
+                categoryReview: Object.fromEntries(SECTIONS.map(section => [
+                    section.id,
+                    { reviewed: false, equipmentPresent: null }
+                ]))
             };
             importedCensus.summary = summarizeCensus(importedCensus);
             const nextStore = {
@@ -1657,7 +2072,7 @@
             status.textContent = `Formato válido: ${workbook.sheetNames.length} hojas leídas desde ${file.name}.`;
             const recordCount = workbook.sections.reduce((total, item) => total + item.rows.length, 0);
             const summary = summarizeCensus(importedCensus);
-            detail.textContent = `${recordCount} filas con datos; ${summary.records} registro(s) completo(s) y ${summary.incomplete} incompleto(s). Las filas vacías y los valores ColumnaN se ignoraron; las fórmulas se recalculan en la plataforma.${extraMessage}`;
+            detail.textContent = `${recordCount} filas con datos; ${summary.records} registro(s) completo(s) y ${summary.incomplete} incompleto(s). Las ocho categorías quedaron pendientes de revisión; revise cada una antes de continuar. Las filas vacías y los valores ColumnaN se ignoraron; las fórmulas se recalculan en la plataforma.${extraMessage}`;
             const saved = window.AEEHState.save();
             if (!saved) {
                 status.textContent = "El Censo quedó guardado, pero no se pudieron conservar algunos campos generales del módulo.";
@@ -1679,13 +2094,35 @@
         const card = document.getElementById(`seccionCenso_${sectionId}`);
         if (!section || !card) return;
         const rowIds = Array.from(card.querySelectorAll("tbody tr[data-censo-row]" )).map(row => row.dataset.rowId);
-        const numericIds = rowIds.map(Number).filter(Number.isFinite);
-        const nextId = String((numericIds.length ? Math.max(...numericIds) : section.dataStart - 1) + 1);
-        const row = createRow(section, nextId);
+        const nextId = nextSectionRowId(rowIds);
+        const row = createRow(section, nextId, {}, { requiresCompletion: true });
         card.querySelector("tbody").appendChild(row);
         card.dataset.sectionPresent = "true";
         updateSection(section, card);
-        saveActiveCensus();
+        const existingReview = censusStore.services[activeServiceId]?.categoryReview?.[sectionId];
+        if (existingReview?.reviewed && existingReview.equipmentPresent === false) {
+            const previousStore = censusStore;
+            const current = censusStore.services[activeServiceId] || {};
+            censusStore = {
+                ...censusStore,
+                services: {
+                    ...censusStore.services,
+                    [activeServiceId]: {
+                        ...current,
+                        categoryReview: {
+                            ...(current.categoryReview || {}),
+                            [sectionId]: { reviewed: false, equipmentPresent: null }
+                        }
+                    }
+                }
+            };
+            card.querySelectorAll("input[data-category-review='true']").forEach(input => {
+                input.checked = false;
+            });
+            if (!saveActiveCensus()) censusStore = previousStore;
+        } else {
+            saveActiveCensus();
+        }
     }
 
     function removeSectionRow(sectionId, rowElement) {
@@ -1727,7 +2164,42 @@
             alert("No fue posible guardar el estado del Censo; no se avanzó.");
             return;
         }
+        let pending;
+        try {
+            pending = validatePersistedCensusCompletion();
+        } catch (error) {
+            console.error("No fue posible verificar la completitud persistida del Censo.", error);
+            window.AEEHState?.reconcileStageCompletion?.("censo_carga.html", false);
+            document.getElementById("estadoCenso").textContent =
+                "No se pudo verificar el Censo guardado. Revise el almacenamiento e intente nuevamente; no se avanzó.";
+            return;
+        }
+        if (pending.length) {
+            window.AEEHState?.reconcileStageCompletion?.("censo_carga.html", false);
+            document.getElementById("estadoCenso").textContent =
+                `No se puede continuar: revise los pendientes del Censo. ${pending.join(" ")}`;
+            return;
+        }
+        if (!window.AEEHState?.confirmStageCompletion?.("censo_carga.html")) {
+            document.getElementById("estadoCenso").textContent =
+                "El Censo pasó las validaciones, pero no se confirmó su persistencia como etapa completa. No se avanzó; guarde de nuevo.";
+            return;
+        }
         window.location.href = "linea_base.html";
+    }
+
+    function reconcileHistoricalCensusCompletion() {
+        let isValid = false;
+        try {
+            isValid = validatePersistedCensusCompletion().length === 0;
+        } catch (error) {
+            console.error("No fue posible revalidar la completitud histórica del Censo.", error);
+        }
+        const reconciled = window.AEEHState?.reconcileStageCompletion?.("censo_carga.html", isValid);
+        if (reconciled === false) {
+            console.warn("No fue posible reconciliar los metadatos históricos de completitud del Censo.");
+        }
+        return isValid;
     }
 
     function logout() {
@@ -1760,7 +2232,9 @@
                 return;
             }
             activeServiceId = nextServiceId;
-            if (window.AEEHState && !window.AEEHState.save()) {
+            if (window.AEEHState && !window.AEEHState.save(null, {
+                technicalFieldChanges: technicalServiceSelectionChange()
+            })) {
                 document.getElementById("estadoServicioCenso").textContent =
                     "No se pudo guardar la selección del servicio en el estado del módulo.";
             }
@@ -1816,19 +2290,41 @@
                 const reviewControl = event.target.closest("input[data-category-review='true']");
                 if (reviewControl) {
                     const sectionId = reviewControl.dataset.section;
-                    const census = censusStore.services[activeServiceId];
-                    if (!census || !sectionById.has(sectionId)) return;
-                    census.categoryReview = {
-                        ...(census.categoryReview || {}),
-                        [sectionId]: {
-                            reviewed: true,
-                            equipmentPresent: reviewControl.value === "true"
+                    const service = availableServices.find(item => item.id === activeServiceId);
+                    if (!service || !sectionById.has(sectionId)) return;
+                    const previousStore = censusStore;
+                    const census = censusStore.services[activeServiceId] || {
+                        serviceId: service.id,
+                        serviceIndex: service.index,
+                        serviceNumber: service.serviceNumber,
+                        sections: {}
+                    };
+                    censusStore = {
+                        ...censusStore,
+                        services: {
+                            ...censusStore.services,
+                            [activeServiceId]: {
+                                ...census,
+                                categoryReview: {
+                                    ...(census.categoryReview || {}),
+                                    [sectionId]: {
+                                        reviewed: true,
+                                        equipmentPresent: reviewControl.value === "true"
+                                    }
+                                }
+                            }
                         }
                     };
                     const section = sectionById.get(sectionId);
                     const card = reviewControl.closest(".censo-seccion");
                     if (section && card) updateCategoryReviewStatus(section, card);
-                    saveActiveCensus();
+                    if (!saveActiveCensus()) {
+                        censusStore = previousStore;
+                        if (card) {
+                            const status = card.querySelector(`#estadoRevision_${sectionId}`);
+                            if (status) status.textContent = "No se pudo guardar esta revisión; el estado no está confirmado.";
+                        }
+                    }
                     return;
                 }
                 const row = event.target.closest("tr[data-censo-row]");
@@ -1845,7 +2341,12 @@
         }
 
         restoreProcessedData();
+        reconcileHistoricalCensusCompletion();
     }
+
+    window.addEventListener("pageshow", event => {
+        if (event.persisted) reconcileHistoricalCensusCompletion();
+    });
 
     window.descargarFormato = downloadTemplate;
     window.procesarArchivo = processFile;

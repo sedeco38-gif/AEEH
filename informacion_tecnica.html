@@ -611,6 +611,7 @@
 
         function continuar() {
             if (!guardar()) return;
+            window.AEEHState?.confirmStageCompletion("informacion_tecnica.html");
             document.querySelectorAll(".acciones button").forEach(boton => boton.disabled = true);
             window.setTimeout(() => {
                 window.location.href = 'sistema_generacion.html';

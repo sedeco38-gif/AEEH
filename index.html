@@ -95,12 +95,15 @@
             display: flex;
             justify-content: center;
             align-items: center;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
         }
 
         .fondo img {
             width: 70%;
             max-width: 900px;
-            opacity: .25;
+            opacity: .2;
         }
 
         /* Login */
@@ -204,6 +207,7 @@
     </style>
     <link rel="stylesheet" href="app.css">
     <script src="app_state.js" defer></script>
+    <script src="recibos_indexeddb.js" defer></script>
 </head>
 
 <meta charset="UTF-8">
@@ -330,6 +334,17 @@
             sessionStorage.setItem("usuario", usuario);
             sessionStorage.setItem("nombre", datosUsuario.nombre);
             sessionStorage.setItem("programaAsignado", datosUsuario.programa);
+
+            try {
+                if (!window.AEEHReceipts?.startSession) {
+                    throw new Error("No se carg\u00f3 el m\u00f3dulo de recibos.");
+                }
+                window.AEEHReceipts.startSession();
+            } catch (error) {
+                sessionStorage.clear();
+                alert(`No se pudo iniciar una sesi\u00f3n segura para los recibos. ${error.message}`);
+                return;
+            }
 
             // Abrir menú de programas
             window.location.href = "menu_prog.html";

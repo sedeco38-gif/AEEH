@@ -437,9 +437,46 @@
                             <input id="enlaceCargo" type="text" autocomplete="organization-title">
                         </div>
 
+                        <div class="campo">
+                            <label for="enlaceAreaDependencia">Área o dependencia</label>
+                            <input id="enlaceAreaDependencia" type="text" autocomplete="organization">
+                        </div>
+
                     </div>
 
+                    <fieldset class="campo" style="border:0;padding:0;margin:20px 0 0;">
+                        <legend id="operadorMismoEnlaceLabel">¿El funcionario operador es la misma persona que el usuario enlace?</legend>
+                        <div role="radiogroup" aria-labelledby="operadorMismoEnlaceLabel">
+                            <label>
+                                <input id="operadorMismoEnlaceSi" type="radio" name="operadorMismoEnlace" value="si" data-app-state-ignore>
+                                Sí
+                            </label>
+                            <label style="margin-left:20px;">
+                                <input id="operadorMismoEnlaceNo" type="radio" name="operadorMismoEnlace" value="no" data-app-state-ignore>
+                                No
+                            </label>
+                        </div>
+                    </fieldset>
+
                 </div>
+
+                <section id="datosFuncionarioOperador" class="card" aria-labelledby="tituloFuncionarioOperador" hidden>
+                    <h3 id="tituloFuncionarioOperador">Datos del Funcionario Operador</h3>
+                    <div class="grid">
+                        <div class="campo">
+                            <label for="operadorNombreCompleto">Nombre completo</label>
+                            <input id="operadorNombreCompleto" type="text" autocomplete="name" data-app-state-ignore>
+                        </div>
+                        <div class="campo">
+                            <label for="operadorCargo">Cargo</label>
+                            <input id="operadorCargo" type="text" autocomplete="organization-title" data-app-state-ignore>
+                        </div>
+                        <div class="campo">
+                            <label for="operadorAreaDependencia">Área o dependencia</label>
+                            <input id="operadorAreaDependencia" type="text" autocomplete="organization" data-app-state-ignore>
+                        </div>
+                    </div>
+                </section>
 
                 <!-- CONTACTO -->
 
@@ -501,6 +538,13 @@
     <script src="demo_data.js"></script>
     <script>
         let temporizadorMensajePerfil;
+        let respuestaOperador = null;
+        const claveDatosOperador = "funcionarioOperador";
+        const camposOperador = {
+            nombreCompleto: "operadorNombreCompleto",
+            cargo: "operadorCargo",
+            areaDependencia: "operadorAreaDependencia"
+        };
 
         function mostrarMensajePerfil(mensaje, esError = false) {
             const estado = document.getElementById("estadoGuardadoPerfil");
@@ -515,6 +559,111 @@
                 }, 1500);
             }
         }
+
+        function obtenerDatosIndependientesOperador() {
+            return Object.fromEntries(
+                Object.entries(camposOperador).map(([clave, id]) => [
+                    clave,
+                    document.getElementById(id).value.trim()
+                ])
+            );
+        }
+
+        function obtenerDatosFuncionarioOperador() {
+            if (respuestaOperador === null) return null;
+            if (respuestaOperador === false) return obtenerDatosIndependientesOperador();
+
+            return {
+                nombreCompleto: [
+                    document.getElementById("enlaceNombre").value,
+                    document.getElementById("enlaceApellidoPaterno").value,
+                    document.getElementById("enlaceApellidoMaterno").value
+                ].map(valor => valor.trim()).filter(Boolean).join(" "),
+                cargo: document.getElementById("enlaceCargo").value.trim(),
+                areaDependencia: document.getElementById("enlaceAreaDependencia").value.trim()
+            };
+        }
+
+        function tieneDatosIndependientesOperador(datos) {
+            return Object.values(datos).some(valor => valor !== "");
+        }
+
+        function mostrarCamposOperador(mostrar) {
+            document.getElementById("datosFuncionarioOperador").hidden = !mostrar;
+            Object.values(camposOperador).forEach(id => {
+                const campo = document.getElementById(id);
+                campo.required = mostrar;
+                campo.setAttribute("aria-required", String(mostrar));
+            });
+        }
+
+        function seleccionarRespuestaOperador(respuesta) {
+            document.getElementById("operadorMismoEnlaceSi").checked = respuesta === true;
+            document.getElementById("operadorMismoEnlaceNo").checked = respuesta === false;
+            mostrarCamposOperador(respuesta === false);
+        }
+
+        function persistirDatosOperador() {
+            const datos = respuestaOperador === false ? obtenerDatosFuncionarioOperador() : null;
+            return Boolean(window.AEEHState?.setModuleData("perfil_usuario.html", claveDatosOperador, {
+                mismoQueEnlace: respuestaOperador,
+                datosIndependientes: datos
+            }));
+        }
+
+        function inicializarDatosOperador() {
+            const guardado = window.AEEHState?.getModuleData("perfil_usuario.html", claveDatosOperador);
+            if (guardado?.mismoQueEnlace === true || guardado?.mismoQueEnlace === false) {
+                respuestaOperador = guardado.mismoQueEnlace;
+                if (respuestaOperador === false && guardado.datosIndependientes &&
+                    typeof guardado.datosIndependientes === "object") {
+                    Object.entries(camposOperador).forEach(([clave, id]) => {
+                        document.getElementById(id).value = guardado.datosIndependientes[clave] || "";
+                    });
+                }
+            }
+            seleccionarRespuestaOperador(respuestaOperador);
+        }
+
+        function cambiarRespuestaOperador(event) {
+            const nuevaRespuesta = event.target.value === "si";
+            if (respuestaOperador === false && nuevaRespuesta) {
+                const datos = obtenerDatosIndependientesOperador();
+                if (tieneDatosIndependientesOperador(datos) &&
+                    !window.confirm("Al cambiar a Sí se descartarán los datos independientes del funcionario operador. ¿Desea continuar?")) {
+                    seleccionarRespuestaOperador(false);
+                    return;
+                }
+                Object.values(camposOperador).forEach(id => {
+                    document.getElementById(id).value = "";
+                });
+            }
+
+            respuestaOperador = nuevaRespuesta;
+            seleccionarRespuestaOperador(respuestaOperador);
+            if (!persistirDatosOperador()) {
+                mostrarMensajePerfil("No fue posible guardar los datos del funcionario operador en esta sesión.", true);
+            }
+        }
+
+        document.querySelectorAll('input[name="operadorMismoEnlace"]').forEach(radio => {
+            radio.addEventListener("change", cambiarRespuestaOperador);
+        });
+
+        Object.values(camposOperador).forEach(id => {
+            document.getElementById(id).addEventListener("input", () => {
+                if (!persistirDatosOperador()) {
+                    mostrarMensajePerfil("No fue posible guardar los datos del funcionario operador en esta sesión.", true);
+                }
+            });
+            document.getElementById(id).addEventListener("change", () => {
+                if (!persistirDatosOperador()) {
+                    mostrarMensajePerfil("No fue posible guardar los datos del funcionario operador en esta sesión.", true);
+                }
+            });
+        });
+
+        document.addEventListener("DOMContentLoaded", inicializarDatosOperador);
 
         const datosEnlace = usuariosDemo[sessionStorage.getItem("usuario")] || {};
         const camposEnlace = {
@@ -533,6 +682,22 @@
         });
 
         function guardar() {
+            if (respuestaOperador === false) {
+                const camposIncompletos = Object.values(camposOperador)
+                    .map(id => document.getElementById(id))
+                    .filter(campo => !campo.value.trim());
+                if (camposIncompletos.length) {
+                    mostrarMensajePerfil("Complete nombre, cargo y área o dependencia del funcionario operador.", true);
+                    camposIncompletos[0].focus();
+                    return false;
+                }
+            }
+
+            if (!persistirDatosOperador()) {
+                mostrarMensajePerfil("No fue posible guardar los datos del funcionario operador en esta sesión.", true);
+                return false;
+            }
+
             const guardado = window.AEEHState?.save() || false;
             mostrarMensajePerfil(
                 guardado
@@ -545,6 +710,7 @@
 
         function continuar() {
             if (!guardar()) return;
+            window.AEEHState?.confirmStageCompletion("perfil_usuario.html");
             document.querySelectorAll(".acciones button").forEach(boton => boton.disabled = true);
             window.setTimeout(() => {
                 window.location.href = "datos_generales.html";
