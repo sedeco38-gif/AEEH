@@ -234,3 +234,64 @@ test("recalcula con los campos vigentes después de cambiar los datos", () => {
     const actualizado = calcularDesdeCampos(entrada);
     assert.equal(actualizado.consumoAnual, inicial.consumoAnual + 100);
 });
+
+test("valida individualmente 12 periodos que suman 743 kWh y aplica la fórmula aprobada", () => {
+    const periods = monthlyPeriods("2025-01-01", 12, 60);
+    periods[11].consumption = 83;
+    const resultado = calcularDesdeCampos({
+        ...oneMonthlyService(periods),
+        superficieConstruida: "1000"
+    });
+    assert.equal(resultado.disponible, true);
+    assert.equal(resultado.consumoAnual, 743);
+    assert.equal(resultado.porMetroCuadrado, 0.743);
+    assert.equal(resultado.servicios[0].disponible, true);
+    assert.equal(resultado.servicios[0].consumoAnual, 743);
+    assert.equal(resultado.servicios[0].porMetroCuadrado, 0.743);
+});
+
+test("conserva el indicador individual si otro servicio impide consolidar la ventana común", () => {
+    const completos = monthlyPeriods("2025-01-01", 12, 10);
+    const resultado = calcularDesdeCampos(fieldsFor([
+        { number: "CFE-1", tariff: "1", periods: completos },
+        { number: "CFE-2", tariff: "1", periods: [] }
+    ]));
+    assert.equal(resultado.disponible, false);
+    assert.match(resultado.razon, /servicio 2 no tiene exactamente 12 periodos/i);
+    assert.equal(resultado.servicios[0].disponible, true);
+    assert.equal(resultado.servicios[0].consumoAnual, 120);
+    assert.equal(resultado.servicios[1].disponible, false);
+});
+
+test("el resultado individual informa el servicio y rechaza huecos sin prorratear", () => {
+    const periods = monthlyPeriods("2025-01-01", 12, 10);
+    periods[6].start = "2025-07-02";
+    const resultado = calcularDesdeCampos(oneMonthlyService(periods));
+    assert.equal(resultado.disponible, false);
+    assert.equal(resultado.servicios[0].disponible, false);
+    assert.match(resultado.servicios[0].razon, /hueco|no tiene exactamente/i);
+    assert.equal(resultado.servicios[0].consumoAnual, null);
+});
+
+test("el indicador individual también valida periodos bimestrales", () => {
+    const resultado = calcularDesdeCampos(fieldsFor([
+        { number: "CFE-BIM", tariff: "GDBT", periods: bimonthlyPeriods("2025-01-01", 6, 20) }
+    ]));
+    assert.equal(resultado.servicios[0].disponible, true);
+    assert.equal(resultado.servicios[0].consumoAnual, 120);
+    assert.equal(resultado.servicios[0].porMetroCuadrado, 0.06);
+});
+
+test("superficie vacía, cero, negativa o inválida deja pendiente solo el indicador por superficie", () => {
+    for (const superficie of ["", "0", "-5", "inválida"]) {
+        const resultado = calcularDesdeCampos({
+            ...oneMonthlyService(monthlyPeriods("2025-01-01", 12, 10)),
+            superficieConstruida: superficie
+        });
+        assert.equal(resultado.disponible, true);
+        assert.equal(resultado.servicios[0].disponible, true);
+        assert.equal(resultado.servicios[0].consumoAnual, 120);
+        assert.equal(resultado.servicios[0].porMetroCuadrado, null);
+        assert.match(resultado.servicios[0].razonMetroCuadrado, /superficie/i);
+    }
+});

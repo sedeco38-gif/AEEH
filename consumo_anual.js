@@ -216,11 +216,92 @@
             porTrabajador: null,
             razonMetroCuadrado: "No disponible porque el consumo anual no está validado.",
             razonTrabajador: "No disponible porque el consumo anual no está validado.",
-            servicios: servicios.map(servicio => ({
-                indice: servicio.indice,
-                consumoAnual: null
-            }))
+            servicios: servicios.map(servicio => servicio && typeof servicio.disponible === "boolean"
+                ? servicio
+                : {
+                    indice: servicio.indice,
+                    numeroServicio: servicio.numeroServicio || "",
+                    disponible: false,
+                    razon: servicio.error || razon,
+                    inicio: null,
+                    fin: null,
+                    consumoAnual: null,
+                    porMetroCuadrado: null,
+                    razonMetroCuadrado: "No disponible porque el consumo anual del servicio no está validado."
+                })
         };
+    }
+
+    function calcularServicioIndividual(servicio, entrada) {
+        const superficie = numeroFinito(entrada?.superficieConstruida);
+        const trabajadores = numeroFinito(entrada?.numeroTrabajadores);
+        const superficieValida = superficie !== null && superficie > 0;
+        const trabajadoresValidos = trabajadores !== null && trabajadores > 0;
+        const noDisponible = razon => ({
+            indice: servicio.indice,
+            numeroServicio: servicio.numeroServicio,
+            disponible: false,
+            razon,
+            inicio: null,
+            fin: null,
+            consumoAnual: null,
+            porMetroCuadrado: null,
+            porTrabajador: null,
+            razonMetroCuadrado: "No disponible porque el consumo anual del servicio no está validado.",
+            razonTrabajador: "No disponible porque el consumo anual del servicio no está validado."
+        });
+
+        if (!servicio.numeroServicio) {
+            return noDisponible(`Falta el número de servicio CFE del servicio ${servicio.indice}.`);
+        }
+        if (servicio.error) return noDisponible(servicio.error);
+
+        const fechasCandidatas = Array.from(new Set(servicio.registros.map(registro => registro.inicio)))
+            .sort().reverse();
+        let puntuacionMejorCandidata = -1;
+        let razonMejorCandidata = "";
+        let razonAniversarioIndefinido = "";
+        for (const inicio of fechasCandidatas) {
+            const fin = aniversarioExacto(inicio);
+            if (!fin) {
+                if (!razonAniversarioIndefinido) {
+                    razonAniversarioIndefinido = `No puede determinarse un aniversario calendario exacto para la fecha ${inicio}.`;
+                }
+                continue;
+            }
+            const cobertura = evaluarCobertura(servicio, inicio, fin);
+            if (!cobertura.disponible) {
+                if (cobertura.puntuacion > puntuacionMejorCandidata) {
+                    puntuacionMejorCandidata = cobertura.puntuacion;
+                    razonMejorCandidata = cobertura.razon;
+                }
+                continue;
+            }
+            const porMetroCuadrado = superficieValida ? cobertura.consumo / superficie : null;
+            const porTrabajador = trabajadoresValidos ? cobertura.consumo / trabajadores : null;
+            return {
+                indice: servicio.indice,
+                numeroServicio: servicio.numeroServicio,
+                disponible: true,
+                razon: servicio.historialExcluido
+                    ? "Consumo anual validado; los registros históricos sin fechas se excluyeron de la ventana."
+                    : "Consumo anual validado para este servicio con cobertura completa.",
+                inicio,
+                fin: restarUnDia(fin),
+                finExclusivo: fin,
+                consumoAnual: cobertura.consumo,
+                porMetroCuadrado,
+                porTrabajador,
+                razonMetroCuadrado: superficieValida
+                    ? ""
+                    : "No disponible: superficie construida vacía, inválida o igual a cero.",
+                razonTrabajador: trabajadoresValidos
+                    ? ""
+                    : "No disponible: número de trabajadores vacío, inválido o igual a cero."
+            };
+        }
+        return noDisponible(razonMejorCandidata || razonAniversarioIndefinido ||
+            `No se encontró una ventana anual completa para el servicio ${servicio.indice}.`);
     }
 
     function calcularDesdeCampos(entrada) {
@@ -233,9 +314,12 @@
         const servicios = Array.from({ length: cantidadServicios }, (_, indice) =>
             prepararServicio(campos, indice + 1)
         );
+        const resultadosIndividuales = servicios.map(servicio =>
+            calcularServicioIndividual(servicio, entrada)
+        );
         const numeroServicioVacio = servicios.find(servicio => !servicio.numeroServicio);
         if (numeroServicioVacio) {
-            return resultadoNoDisponible(`Falta el número de servicio CFE del servicio ${numeroServicioVacio.indice}; consolidación pendiente de revisión.`, servicios);
+            return resultadoNoDisponible(`Falta el número de servicio CFE del servicio ${numeroServicioVacio.indice}; consolidación pendiente de revisión.`, resultadosIndividuales);
         }
 
         const porNumero = new Map();
@@ -246,12 +330,12 @@
         });
         const numeroDuplicado = Array.from(porNumero.values()).find(indices => indices.length > 1);
         if (numeroDuplicado) {
-            return resultadoNoDisponible(`Número de servicio CFE repetido en los servicios ${numeroDuplicado.join(", ")}; consolidación pendiente de revisión.`, servicios);
+            return resultadoNoDisponible(`Número de servicio CFE repetido en los servicios ${numeroDuplicado.join(", ")}; consolidación pendiente de revisión.`, resultadosIndividuales);
         }
 
         const servicioConError = servicios.find(servicio => servicio.error);
         if (servicioConError) {
-            return resultadoNoDisponible(servicioConError.error, servicios);
+            return resultadoNoDisponible(servicioConError.error, resultadosIndividuales);
         }
 
         const fechasCandidatas = Array.from(new Set(servicios.flatMap(servicio =>
@@ -270,9 +354,12 @@
                 continue;
             }
             const coberturas = servicios.map(servicio => evaluarCobertura(servicio, inicio, fin));
-            const coberturaInvalida = coberturas.find(cobertura => !cobertura.disponible);
-            if (coberturaInvalida) {
-                const puntuacionCandidata = Math.min(...coberturas.map(cobertura => cobertura.puntuacion));
+            const coberturasInvalidas = coberturas
+                .filter(cobertura => !cobertura.disponible)
+                .sort((a, b) => a.puntuacion - b.puntuacion);
+            if (coberturasInvalidas.length) {
+                const coberturaInvalida = coberturasInvalidas[0];
+                const puntuacionCandidata = coberturaInvalida.puntuacion;
                 if (puntuacionCandidata > puntuacionMejorCandidata) {
                     puntuacionMejorCandidata = puntuacionCandidata;
                     razonMejorCandidata = coberturaInvalida.razon;
@@ -282,7 +369,7 @@
 
             const consumoAnual = coberturas.reduce((total, cobertura) => total + cobertura.consumo, 0);
             if (!Number.isFinite(consumoAnual)) {
-                return resultadoNoDisponible("El consumo consolidado excede el rango numérico admitido.", servicios);
+                return resultadoNoDisponible("El consumo consolidado excede el rango numérico admitido.", resultadosIndividuales);
             }
             const superficie = numeroFinito(entrada?.superficieConstruida);
             const trabajadores = numeroFinito(entrada?.numeroTrabajadores);
@@ -312,7 +399,17 @@
                     : "No disponible: número de trabajadores vacío, inválido o igual a cero.",
                 servicios: servicios.map((servicio, indice) => ({
                     indice: servicio.indice,
-                    consumoAnual: coberturas[indice].consumo
+                    numeroServicio: servicio.numeroServicio,
+                    disponible: true,
+                    razon: "Consumo anual validado para el servicio dentro de la ventana común.",
+                    inicio,
+                    fin: finInclusivo,
+                    consumoAnual: coberturas[indice].consumo,
+                    porMetroCuadrado: superficieValida ? coberturas[indice].consumo / superficie : null,
+                    porTrabajador: trabajadoresValidos ? coberturas[indice].consumo / trabajadores : null,
+                    razonMetroCuadrado: superficieValida
+                        ? ""
+                        : "No disponible: superficie construida vacía, inválida o igual a cero."
                 }))
             };
         }
@@ -321,7 +418,7 @@
             razonMejorCandidata ||
                 razonAniversarioIndefinido ||
                 "No se encontró una ventana común de 12 meses con cobertura completa.",
-            servicios
+            resultadosIndividuales
         );
     }
 
@@ -338,6 +435,22 @@
 
     const api = {
         calcularDesdeCampos,
+        calcularServicioDesdeCampos(entrada, indiceServicio) {
+            const campos = entrada?.servicios || {};
+            const cantidadServicios = cantidadEntera(campos.cantidadMedidores);
+            if (cantidadServicios === null || cantidadServicios === 0 ||
+                !Number.isInteger(indiceServicio) || indiceServicio < 1 || indiceServicio > cantidadServicios) {
+                return {
+                    indice: indiceServicio,
+                    disponible: false,
+                    razon: "No se pudo identificar un servicio eléctrico válido.",
+                    consumoAnual: null,
+                    porMetroCuadrado: null,
+                    razonMetroCuadrado: "No disponible porque el consumo anual del servicio no está validado."
+                };
+            }
+            return calcularServicioIndividual(prepararServicio(campos, indiceServicio), entrada);
+        },
         formatearFecha
     };
 

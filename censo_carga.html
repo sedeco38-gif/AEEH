@@ -412,6 +412,7 @@
     <script src="app_state.js" defer></script>
     <script src="app_header.js" defer></script>
     <script src="censo_numeric_import.js" defer></script>
+    <script src="censo_duplicate_detection.js" defer></script>
     <script src="censo_carga.js" defer></script>
 </head>
 <meta charset="UTF-8">
@@ -556,6 +557,7 @@
 
                 <div class="card" id="resultadosCenso" hidden>
                     <h3>Resultados por sección</h3>
+                    <p id="censoServicioActivo" class="texto-ayuda" role="status" aria-live="polite"></p>
                     <div id="resumenSeccionesCenso" class="grid"></div>
                 </div>
 

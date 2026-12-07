@@ -1258,6 +1258,59 @@
         return new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(value);
     }
 
+    function crearIdsPropiosParaCopia(census) {
+        const sections = {};
+        Object.entries(census?.sections || {}).forEach(([sectionId, sectionData]) => {
+            const used = new Set();
+            const rows = (Array.isArray(sectionData?.rows) ? sectionData.rows : []).map(row => {
+                let id;
+                do {
+                    if (globalThis.crypto?.getRandomValues) {
+                        const random = globalThis.crypto.getRandomValues(new Uint32Array(2));
+                        id = String((random[0] & 0x1fffff) * 0x100000000 + random[1]);
+                    } else {
+                        id = String(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER) + 1);
+                    }
+                } while (id === "0" || used.has(id));
+                used.add(id);
+                return { ...row, id };
+            });
+            sections[sectionId] = { ...sectionData, rows };
+        });
+        return { ...census, sections };
+    }
+
+    function obtenerCoincidenciasImportacion(census, fileSha256, destinationServiceId) {
+        const detector = window.AEEHCensusDuplicateDetection;
+        if (!detector) throw new Error("No está disponible la comparación segura del contenido del Censo.");
+        const candidate = detector.createContentSignature(census, SECTIONS);
+        const sourceCensuses = detector.getOtherServiceCensuses(
+            censusStore,
+            availableServices,
+            destinationServiceId
+        );
+        return Promise.all(sourceCensuses.map(async ({ serviceId, label, census: existingCensus }) => {
+            const existing = detector.createContentSignature(existingCensus, SECTIONS);
+            const match = detector.compareSignatures(
+                candidate,
+                existing,
+                fileSha256,
+                existingCensus.importProvenance?.sourceFileSha256 || ""
+            );
+            return match ? { service: { id: serviceId, label }, match } : null;
+        })).then(matches => ({ candidate, matches: matches.filter(Boolean) }));
+    }
+
+    function describirCoincidencia(match) {
+        if (match.type === "same-file") return "Archivo idéntico (SHA-256)";
+        if (match.type === "equivalent-content") return "Contenido normalizado equivalente";
+        return `Coincidencia parcial: ${match.matchingRecordCount} registro(s) con todos sus campos capturados coinciden`;
+    }
+
+    function crearIdsDeFilasCopia(census, duplicityConfirmed) {
+        return duplicityConfirmed ? crearIdsPropiosParaCopia(census) : census;
+    }
+
     function parseNumber(value, sheet, cell, label) {
         const trimmed = String(value ?? "").trim();
         if (trimmed === "") return "";
@@ -1718,7 +1771,9 @@
         ]));
         container.replaceChildren();
         results.replaceChildren();
+        const serviceHeading = document.getElementById("censoServicioActivo");
         if (!activeServiceId) {
+            if (serviceHeading) serviceHeading.textContent = "";
             SECTIONS.forEach(section => {
                 const field = document.getElementById(`censoRows_${section.id}`);
                 if (field) field.value = "";
@@ -1730,6 +1785,11 @@
             return;
         }
         const service = availableServices.find(item => item.id === activeServiceId);
+        if (serviceHeading) {
+            serviceHeading.textContent = service
+                ? `Los equipos y resultados siguientes pertenecen únicamente a ${service.label}.`
+                : "No se pudo identificar el servicio eléctrico de estos resultados.";
+        }
         let census = service ? censusForService(service) : null;
         const hasPersistedCensus = Boolean(census);
         if (!census && service) {
@@ -2019,6 +2079,12 @@
             status.textContent = "Seleccione un servicio eléctrico antes de importar el Censo.";
             return;
         }
+        const destinationServiceId = activeServiceId;
+        const currentService = availableServices.find(service => service.id === destinationServiceId);
+        if (!currentService) {
+            status.textContent = "No se pudo identificar el servicio destino. No se importó el archivo.";
+            return;
+        }
         if (!file) {
             status.textContent = "Seleccione un archivo XLSX antes de procesar.";
             detail.textContent = "";
@@ -2030,9 +2096,12 @@
         detail.textContent = "Se están validando las ocho hojas, sus encabezados y fórmulas.";
         try {
             const workbook = await readOfficialWorkbook(file);
+            if (activeServiceId !== destinationServiceId) {
+                status.textContent = "La selección de servicio cambió durante la lectura. No se importó el archivo; vuelva a procesarlo para el servicio seleccionado.";
+                return;
+            }
             if (!saveActiveCensus()) return;
-            const currentService = availableServices.find(service => service.id === activeServiceId);
-            const existingCensus = censusStore.services[activeServiceId];
+            const existingCensus = censusStore.services[destinationServiceId];
             if (existingCensus && censusHasInformation(existingCensus) &&
                 !window.confirm(`El Censo de ${currentService.label} ya contiene información o revisiones por categoría. ¿Desea reemplazar únicamente este Censo? Si continúa, deberá revisar nuevamente las ocho categorías; si cancela, se conservará el Censo actual.`)) {
                 status.textContent = "Importación cancelada; se conservó el Censo existente.";
@@ -2042,7 +2111,7 @@
             workbook.sections.forEach(({ section, rows }) => {
                 importedSections[section.id] = { present: true, rows };
             });
-            const importedCensus = {
+            let importedCensus = {
                 serviceId: currentService.id,
                 serviceIndex: currentService.index,
                 serviceNumber: currentService.serviceNumber,
@@ -2055,9 +2124,76 @@
                 ]))
             };
             importedCensus.summary = summarizeCensus(importedCensus);
+
+            let sourceFileSha256 = "";
+            let hashWarning = "";
+            try {
+                sourceFileSha256 = await window.AEEHCensusDuplicateDetection.sha256File(file);
+            } catch (error) {
+                hashWarning = ` No se pudo verificar igualdad binaria SHA-256 (${error.message}); se comparó el contenido normalizado.`;
+            }
+            if (activeServiceId !== destinationServiceId) {
+                status.textContent = "La selección de servicio cambió durante la comparación. No se importó el archivo; vuelva a procesarlo para el servicio seleccionado.";
+                return;
+            }
+            const { candidate, matches } = await obtenerCoincidenciasImportacion(importedCensus, sourceFileSha256, destinationServiceId);
+            let duplicateDecision = {
+                outcome: matches.length ? "pending-confirmation" : "no-match-detected",
+                matches: matches.map(({ service, match }) => ({
+                    sourceServiceId: service.id,
+                    matchType: match.type,
+                    matchingRecordCount: match.matchingRecordCount,
+                    sourceRecordCount: match.recordCountExisting,
+                    destinationRecordCount: match.recordCountCandidate
+                }))
+            };
+            if (matches.length) {
+                const sourceDetails = matches.map(({ service, match }) =>
+                    `• ${service.label}: ${describirCoincidencia(match)}; ${match.recordCountExisting} registro(s) en origen y ${match.recordCountCandidate} en destino.`
+                ).join("\n");
+                const warning = [
+                    "Se detectó una posible duplicidad de Censo entre servicios del mismo inmueble.",
+                    `Destino: ${currentService.label}.`,
+                    sourceDetails,
+                    "Si continúa, se creará una copia independiente para el servicio destino; el Censo de origen no se modificará. Esta decisión no confirma que los equipos sean independientes y los totales del Censo no se consolidarán automáticamente.",
+                    "¿Desea continuar con la importación?"
+                ].join("\n\n");
+                if (!window.confirm(warning)) {
+                    status.textContent = "Importación cancelada por posible duplicidad; los censos existentes se conservaron.";
+                    detail.textContent = "No se modificó el Censo del servicio de origen ni el del destino.";
+                    return;
+                }
+                importedCensus = crearIdsDeFilasCopia(importedCensus, true);
+                duplicateDecision = {
+                    outcome: "confirmed-copy",
+                    matches: duplicateDecision.matches,
+                    confirmedAt: new Date().toISOString(),
+                    confirmedByUserId: window.AEEHSecurity?.getCurrentIdentity?.()?.userId || null
+                };
+            }
+            if (activeServiceId !== destinationServiceId) {
+                status.textContent = "La selección de servicio cambió durante la confirmación. No se importó el archivo.";
+                return;
+            }
+            let normalizedContentSha256 = null;
+            try {
+                normalizedContentSha256 = await window.AEEHCensusDuplicateDetection.sha256Text(candidate.canonical);
+            } catch (error) {
+                hashWarning += ` No se pudo guardar la huella normalizada (${error.message}).`;
+            }
+            importedCensus.importProvenance = {
+                sourceFileName: file.name,
+                sourceFileSha256: sourceFileSha256 || null,
+                normalizedContentSha256,
+                recordCount: candidate.recordCount,
+                importedAt: new Date().toISOString(),
+                importedByUserId: window.AEEHSecurity?.getCurrentIdentity?.()?.userId || null,
+                duplicateDecision
+            };
+            importedCensus.summary = summarizeCensus(importedCensus);
             const nextStore = {
                 ...censusStore,
-                services: { ...censusStore.services, [activeServiceId]: importedCensus }
+                services: { ...censusStore.services, [destinationServiceId]: importedCensus }
             };
             if (!window.AEEHState?.save() || !persistCensusStore(nextStore)) {
                 throw new Error("No fue posible guardar el Censo importado en el almacenamiento de esta sesión.");
@@ -2073,7 +2209,7 @@
             status.textContent = `Formato válido: ${workbook.sheetNames.length} hojas leídas desde ${file.name}.`;
             const recordCount = workbook.sections.reduce((total, item) => total + item.rows.length, 0);
             const summary = summarizeCensus(importedCensus);
-            detail.textContent = `${recordCount} filas con datos; ${summary.records} registro(s) completo(s) y ${summary.incomplete} incompleto(s). Las ocho categorías quedaron pendientes de revisión; revise cada una antes de continuar. Las filas vacías y los valores ColumnaN se ignoraron; las fórmulas se recalculan en la plataforma.${extraMessage}`;
+            detail.textContent = `${recordCount} filas con datos; ${summary.records} registro(s) completo(s) y ${summary.incomplete} incompleto(s). Las ocho categorías quedaron pendientes de revisión; revise cada una antes de continuar. Las filas vacías y los valores ColumnaN se ignoraron; las fórmulas se recalculan en la plataforma.${extraMessage}${matches.length ? " La copia se guardó con identificadores de fila nuevos e independientes." : ""}${hashWarning}`;
             const saved = window.AEEHState.save();
             if (!saved) {
                 status.textContent = "El Censo quedó guardado, pero no se pudieron conservar algunos campos generales del módulo.";

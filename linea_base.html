@@ -847,6 +847,7 @@
                 const audit = auditarCensoServicioBase(censo, index, id);
                 serviciosResumen.push({
                     index,
+                    serviceId: id,
                     identidadValida: Boolean(id),
                     serviceNumber: String(servicios[`servicio_${index}`] || "").trim(),
                     censo,
@@ -873,6 +874,7 @@
             const categoriasPendientes = serviciosResumen.reduce((total, servicio) =>
                 total + servicio.audit.pendingCategories, 0);
             const hasData = totalRegistros > 0;
+            const consolidacionDisponible = serviciosResumen.length <= 1;
             const coberturaCompleta = serviciosResumen.length > 0 &&
                 serviciosPendientesRevision === 0 &&
                 directorio.errores.length === 0;
@@ -888,6 +890,7 @@
                 categoriasPendientes,
                 orphanCount,
                 unassignedCount,
+                consolidacionDisponible,
                 coberturaCompleta,
                 hasData
             });
@@ -902,6 +905,7 @@
                 categoriasPendientes,
                 orphanCount,
                 unassignedCount,
+                consolidacionDisponible,
                 coberturaCompleta,
                 erroresIdentidad: directorio.errores,
                 serviciosResumen
@@ -923,30 +927,39 @@
                         : servicio.incomplete
                             ? `${servicio.incomplete} fila(s) incompleta(s); revisión pendiente`
                             : `${servicio.audit.issues.length} pendiente(s) o inconsistencia(s) en el Censo`;
+                const duplicidadConfirmada = servicio.censo?.importProvenance?.duplicateDecision?.outcome === "confirmed-copy";
+                const identidad = servicio.serviceNumber ? ` · ${servicio.serviceNumber}` : "";
                 return `
                     <article class="card" aria-label="${escaparHtml(nombre)}">
-                        <h4>${escaparHtml(nombre)}</h4>
+                        <h4>${escaparHtml(nombre + identidad)}</h4>
                         <p>${escaparHtml(estadoServicio)}</p>
                         <p>Registros completos: ${formatearNumero(servicio.records)}</p>
                         <p>Potencia total: ${formatearNumero(servicio.power)} W</p>
                         <p>Consumo anual estimado: ${formatearNumero(servicio.annual)} kWh/año</p>
+                        ${duplicidadConfirmada ? `<p role="note">Importación duplicada confirmada desde otro servicio; no se considera independiente para consolidar el inventario.</p>` : ""}
                     </article>
                 `;
             });
             if (resumen.serviciosResumen.length) {
+                const puedeConsolidar = resumen.consolidacionDisponible;
                 tarjetas.push(`
                     <article class="card" aria-label="Total general del Censo de Carga">
                         <h4>Total general</h4>
-                        <p>${resumen.hasData ? "Suma de censos asociados, una sola vez por servicio." : "Sin registros completos."}</p>
-                        <p>Registros completos: ${formatearNumero(resumen.totalRegistros)}</p>
-                        <p>Potencia total: ${formatearNumero(resumen.totalPotencia)} W</p>
-                        <p>Consumo anual estimado: ${formatearNumero(resumen.totalConsumo)} kWh/año</p>
+                        ${puedeConsolidar
+                            ? `<p>${resumen.hasData ? "Corresponde a un solo servicio eléctrico." : "Sin registros completos."}</p>
+                               <p>Registros completos: ${formatearNumero(resumen.totalRegistros)}</p>
+                               <p>Potencia total: ${formatearNumero(resumen.totalPotencia)} W</p>
+                               <p>Consumo anual estimado: ${formatearNumero(resumen.totalConsumo)} kWh/año</p>`
+                            : "<p>No se consolida: no existe una declaración que permita distinguir inventarios independientes de equipos compartidos entre servicios. Revise los totales individuales.</p>"}
                     </article>
                 `);
             }
             contenedor.innerHTML = tarjetas.join("");
             const alertas = [];
             if (!resumen.serviciosResumen.length) alertas.push("No hay servicios eléctricos registrados.");
+            if (resumen.serviciosResumen.length > 1) {
+                alertas.push("Los totales de Censo se presentan por servicio; el inventario general no se suma porque puede existir equipo compartido o una copia del mismo Censo.");
+            }
             if (resumen.erroresIdentidad?.length) {
                 alertas.push("No se pueden verificar las identidades de los servicios: " + resumen.erroresIdentidad.join(" "));
             }
@@ -1322,8 +1335,15 @@
 
             return {
                 servicio,
+                numeroServicio: String(servicios[`servicio_${servicio}`] || "").trim(),
                 consumoCapturado,
-                consumoAnual: consumoAnualValidado,
+                consumoAnual: consumoAnualValidado?.disponible ? consumoAnualValidado.consumoAnual : null,
+                consumoPorSuperficie: consumoAnualValidado?.disponible ? consumoAnualValidado.porMetroCuadrado : null,
+                razonConsumoAnual: consumoAnualValidado?.razon || `No se validó una ventana anual para el servicio ${servicio}.`,
+                razonConsumoPorSuperficie: consumoAnualValidado?.razonMetroCuadrado || consumoAnualValidado?.razon || "Consumo anual no validado para este servicio.",
+                ventanaAnual: consumoAnualValidado?.disponible
+                    ? `${window.AEEHAnnualEnergy.formatearFecha(consumoAnualValidado.inicio)} – ${window.AEEHAnnualEnergy.formatearFecha(consumoAnualValidado.fin)}`
+                    : null,
                 facturacionCapturada,
                 facturacionAnual: divisorAnual && facturacionCapturada !== null
                     ? facturacionCapturada
@@ -1410,8 +1430,12 @@
                     ? "Sin información capturada."
                     : `${formatearNumero(servicio.consumoCapturado)} kWh`],
                 ["Consumo anual", servicio => servicio.consumoAnual === null
-                    ? "No disponible: cobertura anual insuficiente."
+                    ? `No disponible: ${servicio.razonConsumoAnual}`
                     : `${formatearNumero(servicio.consumoAnual)} kWh`],
+                ["Consumo por superficie", servicio => servicio.consumoPorSuperficie === null
+                    ? `No disponible: ${servicio.razonConsumoPorSuperficie}`
+                    : `${formatearNumero(servicio.consumoPorSuperficie)} kWh/m²·año`],
+                ["Ventana anual del servicio", servicio => servicio.ventanaAnual || "No disponible: no se validó una ventana anual para este servicio."],
                 ["Facturación total", servicio => servicio.facturacionCapturada === null
                     ? "Sin información capturada."
                     : `$${formatearNumero(servicio.facturacionCapturada)}`],
@@ -1430,8 +1454,8 @@
             estado.textContent = `Servicios eléctricos registrados: ${cantidadServicios}.`;
             estado.textContent += ` ${consumoAnual.razon}`;
             const tarjetas = serviciosResumen.map(servicio => `
-                <section class="resumen-servicio" aria-label="Resumen del Servicio ${servicio.servicio}">
-                    <h4>Servicio ${servicio.servicio}</h4>
+                <section class="resumen-servicio" aria-label="Resumen del Servicio ${servicio.servicio}${escaparHtml(servicio.numeroServicio || "")}">
+                    <h4>Servicio ${servicio.servicio}${servicio.numeroServicio ? ` · ${escaparHtml(servicio.numeroServicio)}` : " · Número CFE pendiente"}</h4>
                     <dl>
                         ${filas.map(([etiqueta, valor]) => renderizarFilaResumen(etiqueta, valor(servicio))).join("")}
                     </dl>
@@ -1453,7 +1477,7 @@
                     ["Ventana anual de referencia", consumoAnual.disponible
                         ? `${window.AEEHAnnualEnergy.formatearFecha(consumoAnual.inicio)} – ${window.AEEHAnnualEnergy.formatearFecha(consumoAnual.fin)}`
                         : "No disponible"],
-                    ["Consumo por superficie", consumoAnual.porMetroCuadrado === null
+                    ["Consumo por superficie consolidado", consumoAnual.porMetroCuadrado === null
                         ? `No disponible: ${consumoAnual.razonMetroCuadrado}`
                         : `${formatearNumero(consumoAnual.porMetroCuadrado)} kWh/m²·año`],
                     ["Consumo por trabajador", consumoAnual.porTrabajador === null
@@ -1501,7 +1525,7 @@
             const generacion = obtenerGeneracionBase(cantidadServicios);
             const consumoAnualPorServicio = new Map(consumoAnualValidado.servicios.map(servicio => [
                 servicio.indice,
-                consumoAnualValidado.disponible ? servicio.consumoAnual : null
+                servicio
             ]));
             const serviciosResumen = Array.from({ length: cantidadServicios }, (_, indice) =>
                 resumirServicio(
@@ -1509,7 +1533,11 @@
                     registros,
                     indice + 1,
                     generacion,
-                    consumoAnualPorServicio.get(indice + 1) ?? null
+                    consumoAnualPorServicio.get(indice + 1) ?? {
+                        disponible: false,
+                        razon: `No se pudo validar el servicio ${indice + 1}.`,
+                        razonMetroCuadrado: "Consumo anual no validado para este servicio."
+                    }
                 )
             );
             renderizarResumenEnergetico(serviciosResumen, cantidadServicios, generacion, consumoAnualValidado);
@@ -1586,7 +1614,12 @@
             const detalleDiagnostico = document.getElementById("detallePendienteDiagnostico");
 
             const censoTexto = censoBase.hasData
-                ? `Censo de Carga (estimación independiente de la facturación): ${censoBase.totalRegistros} registros completos; potencia ${formatearNumero(censoBase.totalPotencia)} W; consumo anual estimado ${formatearNumero(censoBase.totalConsumo)} kWh/año.`
+                ? `Censo de Carga (estimación independiente de la facturación), por servicio: ${censoBase.serviciosResumen.map(servicio => {
+                    const nombre = servicio.serviceNumber
+                        ? `Servicio ${servicio.index} · ${servicio.serviceNumber}`
+                        : `Servicio ${servicio.index}`;
+                    return `${nombre}: ${servicio.records} registros completos, ${formatearNumero(servicio.power)} W de potencia y ${formatearNumero(servicio.annual)} kWh/año estimados`;
+                }).join("; ")}.${censoBase.serviciosResumen.length > 1 ? " No se presenta suma general porque no se ha confirmado si los inventarios son independientes o compartidos." : ""}`
                 : "Sin registros completos de Censo de Carga.";
             const coberturaCensoTexto = [
                 censoBase.serviciosSinCenso ? `${censoBase.serviciosSinCenso} servicio(s) sin Censo persistido` : "",
