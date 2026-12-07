@@ -868,6 +868,10 @@
                 Los cambios se conservan temporalmente en esta sesión.
             </p>
 
+            <p class="texto-ayuda">
+                La etapa depende de Sistema de Generación. Si modifica ese módulo, revise la asociación cuando corresponda y vuelva a usar Guardar y Continuar para confirmar esta etapa.
+            </p>
+
             <div class="acciones">
 
                 <button class="btn" style="background:#616161;color:white;" onclick="regresar()">
@@ -3770,6 +3774,26 @@
 
         document.addEventListener("DOMContentLoaded", inicializarAyudasServicios, { once: true });
 
+        function bloquearContinuacionConBorrador(mensaje, primerCampo = null) {
+            const borradorGuardado = Boolean(window.AEEHState?.save());
+            const avanceReconciliado = Boolean(
+                window.AEEHState?.reconcileStageCompletion?.("servicios_electricos.html", false)
+            );
+            const estado = document.getElementById("estadoGuardadoServicios");
+            if (estado) {
+                const detalles = [mensaje];
+                detalles.push(borradorGuardado
+                    ? "La información capturada se conservó como borrador."
+                    : "No fue posible conservar el borrador; los valores permanecen en pantalla.");
+                detalles.push(avanceReconciliado
+                    ? "Corrija los pendientes antes de finalizar la etapa."
+                    : "No se pudo actualizar el estado de la etapa en esta sesión; no se avanzó.");
+                estado.textContent = detalles.join(" ");
+            }
+            primerCampo?.focus();
+            return false;
+        }
+
         function guardar() {
             if (recibosEnProceso) {
                 const estado = document.getElementById("estadoGuardadoServicios");
@@ -3795,29 +3819,117 @@
         }
 
         function continuar() {
+            if (recibosEnProceso) {
+                const estado = document.getElementById("estadoGuardadoServicios");
+                if (estado) estado.textContent = "Espere a que termine la operación del recibo antes de finalizar esta etapa.";
+                return;
+            }
+
+            const acordeones = Array.from(document.querySelectorAll(".acordeon"));
+            if (!acordeones.length) {
+                return bloquearContinuacionConBorrador(
+                    "No hay servicios eléctricos activos. Genere al menos un servicio antes de finalizar."
+                );
+            }
+
             const excedidos = [];
-            document.querySelectorAll(".acordeon").forEach((_, index) => {
+            acordeones.forEach((_, index) => {
                 const servicioIndex = index + 1;
                 const cantidad = obtenerCantidadRegistros(servicioIndex);
                 const maximo = obtenerMaximoRegistros(servicioIndex);
                 if (cantidad > maximo) excedidos.push(`Servicio ${servicioIndex}`);
             });
             if (excedidos.length) {
-                const estado = document.getElementById("estadoGuardadoServicios");
-                if (estado) estado.textContent = `${excedidos.join(", ")} tiene registros excedentes para su tarifa. Elimínelos explícitamente antes de continuar; la captura actual se conserva al guardar.`;
-                return;
+                return bloquearContinuacionConBorrador(
+                    `${excedidos.join(", ")} tiene registros excedentes para su tarifa. Elimínelos explícitamente antes de continuar.`
+                );
             }
-            if (!validarFechasPeriodos()) return;
-            if (!validarMinimosRegistros()) return;
-            if (!validarPeriodosUnicosConsistente()) return;
-            if (!validarAsociacionGeneracion()) return;
+
+            if (!validarFechasPeriodos()) {
+                return bloquearContinuacionConBorrador(
+                    "Hay fechas incompletas, invertidas o posteriores a la fecha permitida. Revise los periodos de facturación."
+                );
+            }
+            if (!validarMinimosRegistros()) {
+                const mensaje = document.getElementById("estadoGuardadoServicios")?.textContent ||
+                    "No se cumple la cantidad mínima de periodos completos para una o más tarifas.";
+                return bloquearContinuacionConBorrador(mensaje);
+            }
+            if (!validarPeriodosUnicosConsistente()) {
+                const mensaje = document.getElementById("estadoGuardadoServicios")?.textContent ||
+                    "Hay periodos duplicados. Corríjalos antes de continuar.";
+                return bloquearContinuacionConBorrador(mensaje);
+            }
+            if (!validarAsociacionGeneracion()) {
+                const mensaje = document.getElementById("estadoAsociacionGeneracionGlobal")?.textContent ||
+                    "Resuelva la modalidad y la asociación de generación antes de continuar.";
+                return bloquearContinuacionConBorrador(mensaje);
+            }
+
+            const directorio = obtenerDirectorioServiciosGeneracion();
+            const erroresServicios = [];
+            let primerCampoPendiente = null;
+            if (directorio.errores.length) erroresServicios.push(...directorio.errores);
+            acordeones.forEach((_, index) => {
+                const servicioIndex = index + 1;
+                const validacion = validarCompletitudServicio(servicioIndex);
+                if (!validacion.valido) {
+                    erroresServicios.push(`Servicio ${servicioIndex}: ${validacion.errores.join(" ")}`);
+                    primerCampoPendiente = primerCampoPendiente || validacion.primerCampo;
+                }
+            });
+            if (erroresServicios.length) {
+                validarServicios();
+                return bloquearContinuacionConBorrador(
+                    `No se puede completar la etapa: ${erroresServicios.join(" ")}`,
+                    primerCampoPendiente
+                );
+            }
+
             if (!guardar()) {
-                if (document.getElementById("estadoGuardadoServicios")?.textContent.startsWith("Hay periodos duplicados")) return;
-                alert("No fue posible conservar la captura local; no se avanzó al siguiente módulo.");
+                const avanceReconciliado = Boolean(
+                    window.AEEHState?.reconcileStageCompletion?.("servicios_electricos.html", false)
+                );
+                const estado = document.getElementById("estadoGuardadoServicios");
+                if (estado) {
+                    estado.textContent = avanceReconciliado
+                        ? "No fue posible conservar la captura en esta sesión. Los valores permanecen en pantalla, la etapa quedó en captura y no se avanzó."
+                        : "No fue posible conservar la captura ni actualizar el estado de la etapa. Los valores permanecen en pantalla; no se avanzó. Revise la sesión e intente nuevamente.";
+                }
                 return;
             }
-            confirmarEstadosGuardadosServicios();
-            window.AEEHState?.confirmStageCompletion("servicios_electricos.html");
+
+            if (!confirmarEstadosGuardadosServicios()) {
+                const avanceReconciliado = Boolean(
+                    window.AEEHState?.reconcileStageCompletion?.("servicios_electricos.html", false)
+                );
+                const estado = document.getElementById("estadoGuardadoServicios");
+                if (estado) {
+                    estado.textContent = avanceReconciliado
+                        ? "La captura se guardó, pero no se pudieron confirmar los estados de todos los servicios. La etapa quedó en captura; no se avanzó."
+                        : "La captura se guardó, pero falló la confirmación de los servicios y no se pudo actualizar el avance. No se avanzó; intente nuevamente.";
+                }
+                return;
+            }
+
+            const etapaConfirmada = Boolean(
+                window.AEEHState?.confirmStageCompletion("servicios_electricos.html")
+            );
+            if (!etapaConfirmada) {
+                const avanceReconciliado = Boolean(
+                    window.AEEHState?.reconcileStageCompletion?.("servicios_electricos.html", false)
+                );
+                const estado = document.getElementById("estadoGuardadoServicios");
+                if (estado) {
+                    estado.textContent = avanceReconciliado
+                        ? "La captura se guardó, pero no se pudo confirmar la etapa. El avance quedó en captura; no se avanzó. Intente nuevamente."
+                        : "La captura se guardó, pero no se pudo confirmar ni actualizar el avance de la etapa. No se avanzó; revise la sesión e intente nuevamente.";
+                }
+                return;
+            }
+
+            const estado = document.getElementById("estadoGuardadoServicios");
+            if (estado) estado.textContent = "Servicios Eléctricos guardado y etapa confirmada correctamente.";
             window.location.href = "evaluacion_sitio.html";
 
         }

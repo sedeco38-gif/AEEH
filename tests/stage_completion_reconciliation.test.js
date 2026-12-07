@@ -438,6 +438,36 @@ test("2. Siete revisiones y una pendiente invalidan las dos marcas históricas",
     assertButtonStatus(app, "linea_base.html", "En captura");
 });
 
+test("Generation dependency changes invalidate Services completion", () => {
+    const storage = new MemoryStorage();
+    seedApplication(storage, { censo: false, baseline: false });
+    const app = makeApp(storage);
+
+    assert.equal(app.window.AEEHState.confirmStageCompletion("servicios_electricos.html"), true);
+    assert.equal(app.window.AEEHState.getStageProgress("servicios_electricos.html").status, "completado");
+    assert.equal(app.window.AEEHState.setModuleData(
+        "sistema_generacion.html",
+        "cambioSintetico",
+        "modalidad",
+        { affectsCompletion: true }
+    ), true);
+
+    assert.equal(app.window.AEEHState.getStageProgress("servicios_electricos.html").status, "en-captura");
+    assert.equal(persistedState(storage, "synthetic", "servicios_electricos.html").stageProgress.completed, false);
+});
+
+test("Failed Services validation invalidates an older completion", () => {
+    const storage = new MemoryStorage();
+    seedApplication(storage, { censo: false, baseline: false });
+    const app = makeApp(storage);
+
+    assert.equal(app.window.AEEHState.confirmStageCompletion("servicios_electricos.html"), true);
+    assert.equal(app.window.AEEHState.getStageProgress("servicios_electricos.html").status, "completado");
+    assert.equal(app.window.AEEHState.reconcileStageCompletion("servicios_electricos.html", false), true);
+    assert.equal(app.window.AEEHState.getStageProgress("servicios_electricos.html").status, "en-captura");
+    assert.equal(persistedState(storage, "synthetic", "servicios_electricos.html").stageProgress.completed, false);
+});
+
 test("3. Una fila manual incompleta impide conservar la completitud", () => {
     const storage = new MemoryStorage();
     seedApplication(storage);
@@ -629,12 +659,14 @@ test("16. Censos huérfanos no bloquean las categorías activas válidas", () =>
     assertButtonStatus(app, "censo_carga.html", "Completado");
 });
 
-test("17. La confirmación normal registra la versión estricta solo en Censo y Línea Base", () => {
+test("17. La confirmación normal registra la versión estricta en Servicios, Censo y Línea Base", () => {
     const storage = new MemoryStorage();
     seedApplication(storage, { censo: false, baseline: false });
     const app = makeApp(storage);
+    assert.equal(app.window.AEEHState.confirmStageCompletion("servicios_electricos.html"), true);
     assert.equal(app.window.AEEHState.confirmStageCompletion("censo_carga.html"), true);
     assert.equal(app.window.AEEHState.confirmStageCompletion("linea_base.html"), true);
+    assert.equal(persistedState(storage, "synthetic", "servicios_electricos.html").stageProgress.completionRulesVersion, 1);
     assert.equal(persistedState(storage, "synthetic", "censo_carga.html").stageProgress.completionRulesVersion, 1);
     assert.equal(persistedState(storage, "synthetic", "linea_base.html").stageProgress.completionRulesVersion, 1);
     assert.equal(

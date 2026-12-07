@@ -132,7 +132,8 @@
     // not present that old confirmation as current.
     const completionRuleVersions = {
         "censo_carga.html": 1,
-        "linea_base.html": 1
+        "linea_base.html": 1,
+        "servicios_electricos.html": 1
     };
     const legacyModuleDataKeysWithoutCapture = new Set([
         "periodIdsByService", "identidadesServicios", "estadoGuardadoPorServicio"
