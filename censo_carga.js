@@ -332,15 +332,16 @@
                     if (parsed?.formula) continue;
                     let raw = String(parsed?.value ?? "").trim();
                     if (/^columna\s*\d+$/i.test(raw)) raw = "";
-                    if (kind === "number" && raw !== "") {
-                        const numeric = Number(raw);
-                        if (!Number.isFinite(numeric)) {
-                            throw new Error(`Valor no numérico en ${section.sheet}!${column}${rowNumber} (${label}): "${raw}".`);
-                        }
-                        raw = String(numeric);
+                    if (kind === "number") {
+                        raw = window.AEEHCensoNumeric.normalizeNumericCell(raw, {
+                            optional: !requiredKeysForSection(section).includes(key),
+                            sheet: section.sheet,
+                            cell: `${column}${rowNumber}`,
+                            label
+                        });
                     }
                     record[key] = raw;
-                    if (raw !== "") hasInput = true;
+                    if (raw !== "" && raw !== null) hasInput = true;
                 }
                 if (hasInput) rows.push({ id: String(rowNumber), data: record });
             }
@@ -1009,7 +1010,7 @@
             } else {
                 input.type = "text";
             }
-            if (data[field[1]] !== undefined) input.value = data[field[1]];
+            if (data[field[1]] !== undefined) input.value = data[field[1]] ?? "";
             cell.appendChild(input);
             row.appendChild(cell);
         });
