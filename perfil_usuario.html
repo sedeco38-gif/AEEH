@@ -316,6 +316,8 @@
     </style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="app.css">
+    <script src="app_security.js"></script>
+    <script src="app_services.js"></script>
     <script src="app_state.js" defer></script>
     <script src="app_header.js" defer></script>
 </head>
@@ -665,7 +667,7 @@
 
         document.addEventListener("DOMContentLoaded", inicializarDatosOperador);
 
-        const datosEnlace = usuariosDemo[sessionStorage.getItem("usuario")] || {};
+        const datosEnlace = usuariosDemo[window.AEEHSecurity?.getCurrentIdentity()?.userId] || {};
         const camposEnlace = {
             enlaceNombre: datosEnlace.nombre,
             enlaceApellidoPaterno: datosEnlace.apellidoPaterno,
@@ -723,7 +725,7 @@
         }
 
         const nombre =
-            sessionStorage.getItem("nombre");
+            window.AEEHSecurity?.getCurrentIdentity()?.displayName || "";
         if (nombre) {
             document.getElementById("nombreUsuario").textContent =
                 "👤 " + nombre;
@@ -731,7 +733,7 @@
 
         function cerrarSesion() {
             if (confirm("¿Desea cerrar la sesión?")) {
-                sessionStorage.clear();
+                window.AEEHSecurity.endLocalSession();
                 window.location.href = "index.html";
             }
         }

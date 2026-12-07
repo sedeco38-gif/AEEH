@@ -317,6 +317,8 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="../app.css">
+    <script src="../app_security.js"></script>
+    <script src="../app_services.js"></script>
     <script src="../app_state.js" defer></script>
     <script src="../app_header.js" defer></script>
 </head>
@@ -425,7 +427,7 @@
 <script>
 
     function seleccionarPrograma(programa) {
-        sessionStorage.setItem("programaAsignado", programa);
+        window.AEEHSecurity.setLocalProgramContext(programa);
         if (programa === "edificios") {
             window.location.href = "../perfil_usuario.html";
         } else {
@@ -438,7 +440,7 @@
     }
 
     function cerrarSesion() {
-        sessionStorage.clear();
+        window.AEEHSecurity.endLocalSession();
         window.location.href = "../index.html";
     }
 

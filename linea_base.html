@@ -467,6 +467,8 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="app.css">
+    <script src="app_security.js"></script>
+    <script src="app_services.js"></script>
     <script src="app_state.js" defer></script>
     <script src="app_header.js" defer></script>
     <script src="consumo_anual.js" defer></script>
@@ -1647,7 +1649,7 @@
             const targetPath = new URL(modulePage, window.location.href).pathname;
             const targetPage = targetPath.split("/").pop() || "index.html";
             const targetNamespace = /\/Resp\//i.test(targetPath) ? `Resp/${targetPage}` : targetPage;
-            const user = sessionStorage.getItem("usuario") || "anonimo";
+            const user = window.AEEHSecurity?.getCurrentIdentity()?.userId || "anonimo";
             const storageKey = `aeeh.ui.${encodeURIComponent(user)}.${targetNamespace.toLowerCase()}`;
             const serialized = sessionStorage.getItem(storageKey);
             if (serialized === null) return { fields: new Map(), moduleData: {} };
@@ -1986,7 +1988,7 @@
         }
 
         const nombre =
-            sessionStorage.getItem("nombre");
+            window.AEEHSecurity?.getCurrentIdentity()?.displayName || "";
         if (nombre) {
             document.getElementById("nombreUsuario").textContent =
                 "👤 " + nombre;
@@ -1994,7 +1996,7 @@
 
         function cerrarSesion() {
             if (confirm("¿Desea cerrar la sesión?")) {
-                sessionStorage.clear();
+                window.AEEHSecurity.endLocalSession();
                 window.location.href = "index.html";
             }
         }

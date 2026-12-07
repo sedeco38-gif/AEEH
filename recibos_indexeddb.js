@@ -2,7 +2,6 @@
     const databaseName = "aeeh-service-receipts";
     const databaseVersion = 1;
     const storeName = "receipts";
-    const sessionIdKey = "aeeh.receipts.sessionId";
     const maxFileBytes = 5 * 1024 * 1024;
     const maxExpedienteBytes = 100 * 1024 * 1024;
     let databasePromise = null;
@@ -26,16 +25,13 @@
         let sessionId;
 
         try {
-            ownerId = String(sessionStorage.getItem("usuario") || "").trim().toLowerCase();
+            const context = window.AEEHSecurity?.getReceiptSessionContext?.();
+            ownerId = String(context?.ownerId || "").trim().toLowerCase();
             if (!ownerId) {
                 throw new Error("No hay una identidad de usuario activa para proteger los recibos.");
             }
-
-            sessionId = sessionStorage.getItem(sessionIdKey);
-            if (!sessionId) {
-                sessionId = createId();
-                sessionStorage.setItem(sessionIdKey, sessionId);
-            }
+            sessionId = String(context.sessionId || "");
+            if (!sessionId) throw new Error("No hay una sesión de recibos activa.");
         } catch (error) {
             if (error instanceof Error && error.message.includes("identidad de usuario")) throw error;
             throw new Error("No fue posible establecer la identidad segura de esta sesión.", { cause: error });
@@ -47,10 +43,11 @@
     function startSession() {
         let ownerId;
         try {
-            ownerId = String(sessionStorage.getItem("usuario") || "").trim().toLowerCase();
+            const context = window.AEEHSecurity?.startReceiptSession?.();
+            ownerId = String(context?.ownerId || "").trim().toLowerCase();
             if (!ownerId) throw new Error("No hay una identidad de usuario activa para proteger los recibos.");
-            const sessionId = createId();
-            sessionStorage.setItem(sessionIdKey, sessionId);
+            const sessionId = String(context.sessionId || "");
+            if (!sessionId) throw new Error("No hay una sesión de recibos activa.");
             return { ownerId, sessionId };
         } catch (error) {
             if (error instanceof Error && error.message.includes("identidad de usuario")) throw error;

@@ -206,6 +206,8 @@
         }
     </style>
     <link rel="stylesheet" href="app.css">
+    <script src="app_security.js"></script>
+    <script src="app_services.js"></script>
     <script src="app_state.js" defer></script>
     <script src="recibos_indexeddb.js" defer></script>
 </head>
@@ -330,10 +332,12 @@
 
             }
 
-            // Guardar sesión
-            sessionStorage.setItem("usuario", usuario);
-            sessionStorage.setItem("nombre", datosUsuario.nombre);
-            sessionStorage.setItem("programaAsignado", datosUsuario.programa);
+            // El adaptador local conserva las claves históricas; no constituye autenticación de servidor.
+            window.AEEHSecurity.beginLocalSession({
+                userId: usuario,
+                displayName: datosUsuario.nombre,
+                programId: datosUsuario.programa
+            });
 
             try {
                 if (!window.AEEHReceipts?.startSession) {
@@ -341,8 +345,8 @@
                 }
                 window.AEEHReceipts.startSession();
             } catch (error) {
-                sessionStorage.clear();
-                alert(`No se pudo iniciar una sesi\u00f3n segura para los recibos. ${error.message}`);
+                window.AEEHSecurity.endLocalSession();
+                alert(`No se pudo iniciar el contexto local de recibos. ${error.message}`);
                 return;
             }
 

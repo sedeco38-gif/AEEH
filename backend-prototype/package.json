@@ -1,0 +1,15 @@
+{
+  "name": "aeeh-backend-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Prototipo local aislado del backend AEEH; no apto para producción.",
+  "engines": {
+    "node": ">=26.14.0 <27"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "test": "node --test",
+    "check": "node --check server.js && node --check src/config/env.js && node --check src/routes/index.js && node --check src/routes/diagnostics.js && node --check src/middleware/security.js && node --check src/middleware/body-limit.js && node --check src/middleware/error-handler.js && node --check src/middleware/request-logger.js && node --check tests/config.test.js && node --check tests/server.test.js"
+  }
+}

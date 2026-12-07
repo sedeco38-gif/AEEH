@@ -2204,7 +2204,7 @@
 
     function logout() {
         if (confirm("¿Desea cerrar la sesión?")) {
-            sessionStorage.clear();
+            window.AEEHSecurity.endLocalSession();
             window.location.href = "index.html";
         }
     }

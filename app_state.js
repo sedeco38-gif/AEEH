@@ -1,5 +1,6 @@
 (() => {
-    const user = sessionStorage.getItem("usuario") || "anonimo";
+    const identity = window.AEEHSecurity?.getCurrentIdentity?.();
+    const user = identity?.userId || sessionStorage.getItem("usuario") || "anonimo";
     const path = window.location.pathname;
     const page = path.split("/").pop() || "index.html";
     const namespace = /\/Resp\//i.test(path) ? `Resp/${page}` : page;
