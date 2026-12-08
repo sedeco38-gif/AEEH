@@ -354,10 +354,94 @@
             overflow: hidden;
         }
 
-        .grafica-dona-contenedor {
-            max-width: 820px;
-            height: clamp(320px, 42vw, 440px);
-            margin: 0 auto;
+        .grafica-censo-layout {
+            display: grid;
+            grid-template-columns: minmax(260px, 1fr) minmax(300px, 1fr);
+            align-items: center;
+            gap: 24px;
+            width: 100%;
+            max-width: none;
+            height: auto;
+            min-height: 340px;
+            margin: 0;
+            overflow: visible;
+        }
+
+        .grafica-censo-layout[hidden] {
+            display: none;
+        }
+
+        .grafica-censo-chart {
+            position: relative;
+            width: 100%;
+            min-width: 0;
+            height: clamp(280px, 32vw, 380px);
+        }
+
+        .grafica-censo-leyenda {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            align-content: center;
+            gap: 10px;
+            min-width: 0;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .grafica-censo-leyenda-item {
+            display: grid;
+            grid-template-columns: 14px minmax(0, 1fr);
+            align-items: start;
+            gap: 0 10px;
+            min-width: 0;
+            padding: 9px 11px;
+            border: 1px solid #e2e2e2;
+            border-radius: 8px;
+            background: #fff;
+        }
+
+        .grafica-censo-leyenda-color {
+            width: 14px;
+            height: 14px;
+            margin-top: 3px;
+            border: 1px solid rgb(0 0 0 / 12%);
+            border-radius: 50%;
+        }
+
+        .grafica-censo-leyenda-nombre {
+            min-width: 0;
+            overflow-wrap: anywhere;
+            font-weight: 700;
+            line-height: 1.35;
+        }
+
+        .grafica-censo-leyenda-valores {
+            grid-column: 2;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 12px;
+            margin-top: 3px;
+            color: #444;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .grafica-censo-leyenda-porcentaje {
+            color: #701F2F;
+            font-weight: 700;
+        }
+
+        @media (max-width: 760px) {
+            .grafica-censo-layout {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 16px;
+                min-height: 0;
+            }
+
+            .grafica-censo-chart {
+                height: clamp(260px, 78vw, 340px);
+            }
         }
 
         .grafica-linea-base-contenedor canvas,
@@ -646,8 +730,11 @@
                     <p id="estadoGraficaCenso" class="app-photo-help" role="status" aria-live="polite">
                         La distribución requiere las ocho categorías revisadas y un consumo total mayor que cero.
                     </p>
-                    <div id="graficaCensoContenedor" class="grafica-linea-base-contenedor grafica-dona-contenedor" hidden>
-                        <canvas id="graficaCensoCategorias"></canvas>
+                    <div id="graficaCensoContenedor" class="grafica-linea-base-contenedor grafica-censo-layout" hidden>
+                        <div class="grafica-censo-chart">
+                            <canvas id="graficaCensoCategorias" role="img" aria-label="Distribución estimada del consumo anual por categoría"></canvas>
+                        </div>
+                        <ul id="leyendaCensoCategorias" class="grafica-censo-leyenda" aria-label="Consumo anual estimado por categoría"></ul>
                     </div>
                 </div>
 
@@ -1680,7 +1767,9 @@
             const estado = document.getElementById("estadoGraficaCenso");
             const canvas = document.getElementById("graficaCensoCategorias");
             const contenedor = document.getElementById("graficaCensoContenedor");
-            if (!estado || !canvas || !contenedor) return;
+            const leyenda = document.getElementById("leyendaCensoCategorias");
+            if (!estado || !canvas || !contenedor || !leyenda) return;
+            leyenda.replaceChildren();
             destruirGraficaLineaBase("censo");
 
             if (!servicio?.censo) {
@@ -1732,6 +1821,33 @@
             ).join("; ");
             const copiaConfirmada = servicio.censo.importProvenance?.duplicateDecision?.outcome === "confirmed-copy";
             estado.textContent = `${nombreServicio}. Total estimado: ${formatearNumero(resumen.total)} kWh/año. ${detalles}. Se muestra solo el inventario asociado a este servicio; no se consolidan censos de servicios distintos.${copiaConfirmada ? " La procedencia registra una copia confirmada de otro Censo." : ""}`;
+            resumen.percentages.forEach((categoria, indice) => {
+                const elemento = document.createElement("li");
+                elemento.className = "grafica-censo-leyenda-item";
+
+                const indicador = document.createElement("span");
+                indicador.className = "grafica-censo-leyenda-color";
+                indicador.style.backgroundColor = coloresCenso[indice];
+                indicador.setAttribute("aria-hidden", "true");
+
+                const nombre = document.createElement("span");
+                nombre.className = "grafica-censo-leyenda-nombre";
+                nombre.textContent = categoria.name;
+
+                const valores = document.createElement("span");
+                valores.className = "grafica-censo-leyenda-valores";
+
+                const porcentaje = document.createElement("span");
+                porcentaje.className = "grafica-censo-leyenda-porcentaje";
+                porcentaje.textContent = `${formatearNumero(categoria.percentage)}%`;
+
+                const consumo = document.createElement("span");
+                consumo.textContent = `${formatearNumero(categoria.annual)} kWh/año`;
+
+                valores.append(porcentaje, consumo);
+                elemento.append(indicador, nombre, valores);
+                leyenda.appendChild(elemento);
+            });
             canvas.hidden = false;
             contenedor.hidden = false;
             graficasLineaBase.censo = new Chart(canvas.getContext("2d"), {
@@ -1749,7 +1865,7 @@
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: { position: "bottom", labels: { boxWidth: 14, padding: 14 } },
+                        legend: { display: false },
                         tooltip: {
                             callbacks: {
                                 label: item => {
