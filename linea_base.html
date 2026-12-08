@@ -345,6 +345,37 @@
             overflow: hidden;
         }
 
+        .grafica-linea-base-contenedor {
+            position: relative;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            height: clamp(260px, 32vw, 380px);
+            overflow: hidden;
+        }
+
+        .grafica-dona-contenedor {
+            max-width: 820px;
+            height: clamp(320px, 42vw, 440px);
+            margin: 0 auto;
+        }
+
+        .grafica-linea-base-contenedor canvas,
+        #graficaConsumoContenedor canvas {
+            display: block;
+            width: 100% !important;
+            max-width: 100%;
+            height: 100% !important;
+        }
+
+        .graficas-servicio-selector {
+            max-width: 620px;
+        }
+
+        .graficas-servicio-selector select {
+            min-height: 44px;
+        }
+
         #graficaConsumo {
             display: block;
             width: 100% !important;
@@ -472,6 +503,8 @@
     <script src="app_state.js" defer></script>
     <script src="app_header.js" defer></script>
     <script src="consumo_anual.js" defer></script>
+    <script src="censo_calculos.js" defer></script>
+    <script src="linea_base_datos.js" defer></script>
 </head>
 <meta charset="UTF-8">
 
@@ -573,11 +606,21 @@
 
                 </div>
 
-                <!-- COMPORTAMIENTO DEL CONSUMO -->
+                <div class="card">
+                    <div class="campo graficas-servicio-selector">
+                        <label for="servicioGraficas">Servicio eléctrico para consultar</label>
+                        <select id="servicioGraficas" class="input-select" aria-describedby="estadoGraficasServicio"></select>
+                    </div>
+                    <p id="estadoGraficasServicio" class="app-photo-help" role="status" aria-live="polite">
+                        Las visualizaciones se presentan por servicio; no consolidan periodos o censos distintos.
+                    </p>
+                </div>
+
+                <!-- COMPORTAMIENTO DEL CONSUMO FACTURADO -->
 
                 <div class="card">
 
-                    <h3>Comportamiento del consumo</h3>
+                    <h3>Comportamiento histórico del consumo eléctrico</h3>
 
                     <p id="estadoGraficaConsumo" class="app-photo-help" role="status" aria-live="polite">
                         Sin información de consumo capturada.
@@ -585,6 +628,26 @@
 
                     <div id="graficaConsumoContenedor">
                         <canvas id="graficaConsumo"></canvas>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Comportamiento histórico de la facturación</h3>
+                    <p id="estadoGraficaFacturacion" class="app-photo-help" role="status" aria-live="polite">
+                        Sin importes de facturación capturados.
+                    </p>
+                    <div id="graficaFacturacionContenedor" class="grafica-linea-base-contenedor" hidden>
+                        <canvas id="graficaFacturacion"></canvas>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Distribución estimada del consumo anual por categoría</h3>
+                    <p id="estadoGraficaCenso" class="app-photo-help" role="status" aria-live="polite">
+                        La distribución requiere las ocho categorías revisadas y un consumo total mayor que cero.
+                    </p>
+                    <div id="graficaCensoContenedor" class="grafica-linea-base-contenedor grafica-dona-contenedor" hidden>
+                        <canvas id="graficaCensoCategorias"></canvas>
                     </div>
                 </div>
 
@@ -1507,6 +1570,289 @@
             contenedor.innerHTML = tarjetas.join("");
         }
 
+        const graficasLineaBase = { consumo: null, facturacion: null, censo: null };
+        let serviciosDisponiblesGraficas = [];
+        let registrosDisponiblesGraficas = [];
+        let erroresIdentidadGraficas = [];
+        const coloresCenso = ["#701F2F", "#315B7D", "#6A8F3A", "#D68A25", "#805A9E", "#228C8C", "#C85A68", "#68747D"];
+
+        function destruirGraficaLineaBase(clave) {
+            if (graficasLineaBase[clave]) {
+                graficasLineaBase[clave].destroy();
+                graficasLineaBase[clave] = null;
+            }
+        }
+
+        function ocultarGraficaLineaBase(clave, contenedorId, canvasId) {
+            destruirGraficaLineaBase(clave);
+            const contenedor = document.getElementById(contenedorId);
+            const canvas = document.getElementById(canvasId);
+            if (contenedor) contenedor.hidden = true;
+            if (canvas) canvas.hidden = true;
+        }
+
+        function textoExclusionesGrafica(excluidos) {
+            const razones = [];
+            if (excluidos.invalidPeriod) razones.push(`${excluidos.invalidPeriod} con periodo incompleto o inválido`);
+            if (excluidos.duplicatePeriod) razones.push(`${excluidos.duplicatePeriod} duplicado(s)`);
+            if (excluidos.missingValue) razones.push(`${excluidos.missingValue} sin valor de este indicador`);
+            return razones.length ? ` Excluidos: ${razones.join(", ")}.` : "";
+        }
+
+        function textoTraslapesGrafica(puntos) {
+            const cantidad = puntos.filter(punto => punto.overlapsAnotherPeriod).length;
+            return cantidad
+                ? ` Advertencia: ${cantidad} punto(s) pertenecen a periodos traslapados; se muestran individualmente y esto no valida una ventana anual.`
+                : "";
+        }
+
+        function crearGraficaHistorica(clave, canvasId, contenedorId, estadoId, puntos, tipo, etiquetaServicio) {
+            const canvas = document.getElementById(canvasId);
+            const contenedor = document.getElementById(contenedorId);
+            const estado = document.getElementById(estadoId);
+            if (!canvas || !contenedor || !estado) return;
+            destruirGraficaLineaBase(clave);
+            if (!puntos.length) {
+                canvas.hidden = true;
+                contenedor.hidden = true;
+                estado.textContent = "No hay registros verificables para esta visualización.";
+                return;
+            }
+            if (!window.Chart) {
+                canvas.hidden = true;
+                contenedor.hidden = true;
+                estado.textContent = "La gráfica no está disponible porque Chart.js no se cargó.";
+                return;
+            }
+
+            canvas.hidden = false;
+            contenedor.hidden = false;
+            const esFactura = tipo === "factura";
+            const valorTooltip = valor => esFactura
+                ? new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 2 }).format(valor)
+                : `${formatearNumero(valor)} kWh`;
+            estado.textContent = `${puntos.length} periodo(s) real(es) del ${etiquetaServicio}.`;
+            graficasLineaBase[clave] = new Chart(canvas.getContext("2d"), {
+                type: "line",
+                data: {
+                    labels: puntos.map(punto => punto.label),
+                    datasets: [{
+                        label: esFactura ? `Importe registrado · ${etiquetaServicio}` : `Consumo registrado · ${etiquetaServicio}`,
+                        data: puntos.map(punto => punto.value),
+                        borderColor: esFactura ? "#315B7D" : "#701F2F",
+                        backgroundColor: esFactura ? "rgba(49, 91, 125, 0.14)" : "rgba(112, 31, 47, 0.14)",
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        tension: 0,
+                        fill: false,
+                        spanGaps: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: "nearest", intersect: false },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: esFactura ? "Importe facturado (MXN)" : "Consumo (kWh)" },
+                            ticks: { callback: value => esFactura ? `$${formatearNumero(Number(value))}` : formatearNumero(Number(value)) }
+                        },
+                        x: {
+                            title: { display: true, text: "Periodo registrado" },
+                            ticks: { autoSkip: true, maxTicksLimit: 10, minRotation: 0, maxRotation: 45 }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: true },
+                        tooltip: {
+                            callbacks: {
+                                title: items => items[0]?.label || "",
+                                label: item => `${item.dataset.label}: ${valorTooltip(Number(item.raw))}`
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderizarDistribucionCenso(servicio) {
+            const estado = document.getElementById("estadoGraficaCenso");
+            const canvas = document.getElementById("graficaCensoCategorias");
+            const contenedor = document.getElementById("graficaCensoContenedor");
+            if (!estado || !canvas || !contenedor) return;
+            destruirGraficaLineaBase("censo");
+
+            if (!servicio?.censo) {
+                canvas.hidden = true;
+                contenedor.hidden = true;
+                estado.textContent = "Este servicio no tiene un Censo de Carga persistido.";
+                return;
+            }
+            if (!servicio.audit?.valid) {
+                canvas.hidden = true;
+                contenedor.hidden = true;
+                const pendientes = servicio.audit?.pendingCategories || 0;
+                const filas = servicio.audit?.incompleteRows || 0;
+                estado.textContent = `No se muestra una distribución parcial. Revise las ocho categorías y sus registros; hay ${pendientes} categoría(s) sin revisión explícita y ${filas} fila(s) incompleta(s), además de cualquier otra inconsistencia del Censo.`;
+                return;
+            }
+
+            const resumen = window.AEEHCensusCalculations?.summarizeByCategory(servicio.censo);
+            if (!resumen?.valid) {
+                canvas.hidden = true;
+                contenedor.hidden = true;
+                estado.textContent = "No fue posible validar el consumo estimado de las ocho categorías; no se presenta una distribución parcial.";
+                return;
+            }
+            if (resumen.reason === "zero-total") {
+                canvas.hidden = true;
+                contenedor.hidden = true;
+                estado.textContent = "Las ocho categorías están revisadas, pero el consumo anual estimado total es cero; no se calculan porcentajes.";
+                return;
+            }
+            if (!resumen.distributionAvailable) {
+                canvas.hidden = true;
+                contenedor.hidden = true;
+                estado.textContent = "No se puede representar una distribución porcentual porque al menos una categoría tiene consumo anual estimado negativo. El Censo y sus valores permanecen intactos.";
+                return;
+            }
+            if (!window.Chart) {
+                canvas.hidden = true;
+                contenedor.hidden = true;
+                estado.textContent = "La gráfica no está disponible porque Chart.js no se cargó.";
+                return;
+            }
+
+            const nombreServicio = servicio.serviceNumber
+                ? `Servicio ${servicio.index} · ${servicio.serviceNumber}`
+                : `Servicio ${servicio.index}`;
+            const detalles = resumen.percentages.map(categoria =>
+                `${categoria.name}: ${formatearNumero(categoria.annual)} kWh/año (${formatearNumero(categoria.percentage)}%)`
+            ).join("; ");
+            const copiaConfirmada = servicio.censo.importProvenance?.duplicateDecision?.outcome === "confirmed-copy";
+            estado.textContent = `${nombreServicio}. Total estimado: ${formatearNumero(resumen.total)} kWh/año. ${detalles}. Se muestra solo el inventario asociado a este servicio; no se consolidan censos de servicios distintos.${copiaConfirmada ? " La procedencia registra una copia confirmada de otro Censo." : ""}`;
+            canvas.hidden = false;
+            contenedor.hidden = false;
+            graficasLineaBase.censo = new Chart(canvas.getContext("2d"), {
+                type: "doughnut",
+                data: {
+                    labels: resumen.categories.map(categoria => categoria.name),
+                    datasets: [{
+                        data: resumen.categories.map(categoria => categoria.annual),
+                        backgroundColor: coloresCenso,
+                        borderColor: "#ffffff",
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: "bottom", labels: { boxWidth: 14, padding: 14 } },
+                        tooltip: {
+                            callbacks: {
+                                label: item => {
+                                    const categoria = resumen.categories[item.dataIndex];
+                                    const porcentaje = resumen.percentages[item.dataIndex]?.percentage || 0;
+                                    return `${categoria.name}: ${formatearNumero(categoria.annual)} kWh/año (${formatearNumero(porcentaje)}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderizarGraficasSeleccionadas() {
+            const selector = document.getElementById("servicioGraficas");
+            const serviceId = String(selector?.value || "");
+            const servicio = serviciosDisponiblesGraficas.find(item => item.serviceId === serviceId);
+            const estadoConsumo = document.getElementById("estadoGraficaConsumo");
+            const estadoFactura = document.getElementById("estadoGraficaFacturacion");
+            if (!serviceId || !servicio) {
+                ocultarGraficaLineaBase("consumo", "graficaConsumoContenedor", "graficaConsumo");
+                ocultarGraficaLineaBase("facturacion", "graficaFacturacionContenedor", "graficaFacturacion");
+                document.getElementById("graficaCensoContenedor").hidden = true;
+                document.getElementById("graficaCensoCategorias").hidden = true;
+                destruirGraficaLineaBase("censo");
+                const mensaje = erroresIdentidadGraficas.length
+                    ? "No se muestran gráficas porque no fue posible verificar la identidad UUID de cada servicio. " + erroresIdentidadGraficas.join(" ")
+                    : "No hay servicios eléctricos con identidad verificable para mostrar las gráficas.";
+                if (estadoConsumo) estadoConsumo.textContent = mensaje;
+                if (estadoFactura) estadoFactura.textContent = mensaje;
+                document.getElementById("estadoGraficaCenso").textContent = mensaje;
+                return;
+            }
+            const serie = window.AEEHLineBaseData?.buildReceiptSeries(registrosDisponiblesGraficas, serviceId);
+            if (!serie) {
+                ocultarGraficaLineaBase("consumo", "graficaConsumoContenedor", "graficaConsumo");
+                ocultarGraficaLineaBase("facturacion", "graficaFacturacionContenedor", "graficaFacturacion");
+                ocultarGraficaLineaBase("censo", "graficaCensoContenedor", "graficaCensoCategorias");
+                const mensaje = "No se pudieron preparar los registros reales del servicio.";
+                if (estadoConsumo) estadoConsumo.textContent = mensaje;
+                if (estadoFactura) estadoFactura.textContent = mensaje;
+                document.getElementById("estadoGraficaCenso").textContent = mensaje;
+                return;
+            }
+            crearGraficaHistorica("consumo", "graficaConsumo", "graficaConsumoContenedor", "estadoGraficaConsumo", serie.consumption, "consumo", servicio.etiqueta);
+            crearGraficaHistorica("facturacion", "graficaFacturacion", "graficaFacturacionContenedor", "estadoGraficaFacturacion", serie.invoices, "factura", servicio.etiqueta);
+            const detalleConsumo = textoExclusionesGrafica(serie.excluded.consumption);
+            const detalleFactura = textoExclusionesGrafica(serie.excluded.invoice);
+            if (estadoConsumo && serie.consumption.length) {
+                estadoConsumo.textContent = `${serie.consumption.length} periodo(s) real(es) de ${servicio.etiqueta}. Solo se presentan periodos identificables y únicos; los datos excluidos permanecen guardados. No hay prorrateo ni periodos generados.${!window.Chart ? " Chart.js no se cargó y la gráfica no está disponible." : ""}${textoTraslapesGrafica(serie.consumption)}${detalleConsumo}`;
+            } else if (estadoConsumo) {
+                estadoConsumo.textContent = `No hay consumos con periodo verificable para ${servicio.etiqueta}.${detalleConsumo}`;
+            }
+            if (estadoFactura && serie.invoices.length) {
+                estadoFactura.textContent = `${serie.invoices.length} importe(s) original(es) de ${servicio.etiqueta}, independientes de que el recibo tenga consumo capturado. Solo se presentan periodos identificables y únicos; los datos excluidos permanecen guardados.${!window.Chart ? " Chart.js no se cargó y la gráfica no está disponible." : ""}${textoTraslapesGrafica(serie.invoices)}${detalleFactura}`;
+            } else if (estadoFactura) {
+                estadoFactura.textContent = `No hay importes con periodo verificable para ${servicio.etiqueta}.${detalleFactura}`;
+            }
+            renderizarDistribucionCenso(servicio);
+        }
+
+        function renderizarGraficasLineaBase(serviciosResumen, registros, erroresIdentidad) {
+            const selector = document.getElementById("servicioGraficas");
+            const estadoSelector = document.getElementById("estadoGraficasServicio");
+            serviciosDisponiblesGraficas = (serviciosResumen || []).filter(servicio => Boolean(servicio.serviceId)).map(servicio => ({
+                ...servicio,
+                etiqueta: servicio.serviceNumber
+                    ? `Servicio ${servicio.index} · ${servicio.serviceNumber}`
+                    : `Servicio ${servicio.index}`
+            }));
+            registrosDisponiblesGraficas = registros || [];
+            erroresIdentidadGraficas = erroresIdentidad || [];
+            if (!selector) return;
+
+            const seleccionAnterior = selector.value;
+            selector.replaceChildren();
+            serviciosDisponiblesGraficas.forEach(servicio => {
+                const option = document.createElement("option");
+                option.value = servicio.serviceId;
+                option.textContent = servicio.etiqueta;
+                selector.appendChild(option);
+            });
+            selector.closest(".card").hidden = serviciosDisponiblesGraficas.length <= 1;
+            if (serviciosDisponiblesGraficas.some(servicio => servicio.serviceId === seleccionAnterior)) {
+                selector.value = seleccionAnterior;
+            } else if (serviciosDisponiblesGraficas.length) {
+                selector.value = serviciosDisponiblesGraficas[0].serviceId;
+            }
+            if (estadoSelector) {
+                estadoSelector.textContent = serviciosDisponiblesGraficas.length > 1
+                    ? "Cada gráfica muestra un servicio a la vez; no se suman ventanas de facturación ni censos entre servicios."
+                    : serviciosDisponiblesGraficas.length === 1
+                        ? "Los datos se muestran para el único servicio eléctrico con identidad UUID verificable."
+                        : erroresIdentidadGraficas.length
+                            ? "No se pueden asociar los datos a un servicio porque el directorio de identidades requiere revisión."
+                            : "No hay servicios eléctricos capturados.";
+            }
+            renderizarGraficasSeleccionadas();
+        }
+
+        document.getElementById("servicioGraficas")?.addEventListener("change", renderizarGraficasSeleccionadas);
+
         function actualizarLineaBase() {
             reconciliarCompletitudHistorica();
             const expediente = leerExpediente();
@@ -1520,6 +1866,10 @@
             });
             const censoBase = obtenerDatosCensoBase();
             const { cantidadServicios, registros } = obtenerFacturaciones(servicios || {});
+            const registrosConIdentidad = registros.map(registro => ({
+                ...registro,
+                serviceId: censoBase.serviciosResumen.find(servicio => servicio.index === registro.servicio)?.serviceId || ""
+            }));
             const consumos = registros.filter(registro => registro.consumo !== null);
             const totalConsumo = consumos.reduce((total, registro) => total + registro.consumo, 0);
             const generacion = obtenerGeneracionBase(cantidadServicios);
@@ -1553,61 +1903,11 @@
                 ? serviciosResumen.reduce((total, servicio) => total + servicio.facturacionPromedioAnual, 0)
                 : null;
 
-            const estadoGrafica = document.getElementById("estadoGraficaConsumo");
-            const canvas = document.getElementById("graficaConsumo");
-            if (consumos.length && window.Chart && canvas) {
-                canvas.hidden = false;
-                estadoGrafica.textContent = "Se muestran los periodos capturados con el consumo real registrado.";
-                if (window.graficaLineaBaseActual) {
-                    window.graficaLineaBaseActual.destroy();
-                }
-                window.graficaLineaBaseActual = new Chart(canvas.getContext("2d"), {
-                    type: "bar",
-                    data: {
-                        labels: registros.filter(registro => registro.consumo !== null).map(registro => String(registro.nombrePeriodo || `Servicio ${registro.servicio} · Periodo ${registro.periodo}`)),
-                        datasets: [{
-                            label: "Consumo registrado (kWh)",
-                            data: registros.filter(registro => registro.consumo !== null).map(registro => registro.consumo),
-                            backgroundColor: "#701F2F"
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            y: {
-                                beginAtZero: false,
-                                title: {
-                                    display: true,
-                                    text: "Consumo (kWh)"
-                                }
-                            },
-                            x: {
-                                title: {
-                                    display: true,
-                                    text: "Periodo"
-                                },
-                                ticks: {
-                                    autoSkip: true,
-                                    maxTicksLimit: 8,
-                                    minRotation: 0,
-                                    maxRotation: 45
-                                }
-                            }
-                        },
-                        plugins: {
-                            legend: {
-                                display: true
-                            }
-                        }
-                    }
-                });
-            } else {
-                if (canvas) canvas.hidden = true;
-                estadoGrafica.textContent = consumos.length
-                    ? "La gráfica no está disponible porque Chart.js no se cargó."
-                    : "Sin información de consumo capturada.";
-            }
+            renderizarGraficasLineaBase(
+                censoBase.serviciosResumen,
+                registrosConIdentidad,
+                censoBase.erroresIdentidad
+            );
 
             const estadoLineaBase = document.getElementById("estadoLineaBase");
             const diagnostico = document.getElementById("diagnosticoInicial");

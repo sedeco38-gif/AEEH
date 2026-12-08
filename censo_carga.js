@@ -375,35 +375,7 @@
     }
 
     function computeRow(section, data) {
-        const n = key => numericValue(data[key]);
-        switch (section.id) {
-            case "iluminacion": {
-                const totalLamparas = n("cantidadLuminarios") * n("lamparasPorLuminario");
-                const potenciaTotalW = totalLamparas * n("potenciaLamparaW");
-                const horasSemana = n("horasSemanaLaboral") + n("horasFinSemana");
-                return { totalLamparas, potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-            }
-            case "computo": {
-                const potenciaTotalW = n("cantidad") * n("potenciaW");
-                const horasSemana = n("horasSemanaLaboral") + n("horasFinSemana");
-                return { potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-            }
-            case "fuerza": {
-                const potenciaTotalW = n("potenciaW") * n("cantidad");
-                const horasSemana = n("horasSemanaLaboral") + n("horasFinSemana");
-                return { potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-            }
-            case "aire_ac": {
-                const potenciaTotalW = n("cantidad") * n("potenciaW");
-                const horasSemana = n("horasSemanaLaboral") + n("horasFinSemana");
-                return { potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-            }
-            default: {
-                const potenciaTotalW = n("cantidad") * n("potenciaW");
-                const horasSemana = n("horasSemanaLaboral") + n("horasFinSemana");
-                return { potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-            }
-        }
+        return window.AEEHCensusCalculations.calculateRow(section.id, data);
     }
 
     function rowFieldId(sectionId, rowId, key) {
@@ -771,34 +743,7 @@
     }
 
     function calculateRow(section, values) {
-        const n = key => {
-            const value = values[key];
-            return value === "" ? 0 : Number(value);
-        };
-        if (section.id === "iluminacion") {
-            const totalLamparas = n("cantidadLuminarios") * n("lamparasPorLuminario");
-            const potenciaTotalW = totalLamparas * n("potenciaLamparaW");
-            const horasSemana = n("horasSemanaLaboral") + n("horasFinSemana");
-            return { totalLamparas, potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-        }
-        if (section.id === "computo") {
-            const potenciaTotalW = n("cantidad") * n("potenciaW");
-            const horasSemana = n("horasSemanaLaboral") + n("horasFinSemana");
-            return { potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-        }
-        if (section.id === "fuerza") {
-            const potenciaTotalW = n("potenciaW") * n("cantidad");
-            const horasSemana = n("horasSemanaLaboral") + n("horasFinSemana");
-            return { potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-        }
-        if (section.id === "aire_ac") {
-            const potenciaTotalW = n("cantidad") * n("potenciaW");
-            const horasSemana = n("horasSemanaLaboral") + n("horasFinSemana");
-            return { potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-        }
-        const potenciaTotalW = n("cantidad") * n("potenciaW");
-        const horasSemana = n("horasSemanaLaboral") + n("horasFinSemana");
-        return { potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
+        return window.AEEHCensusCalculations.calculateRow(section.id, values);
     }
 
     function recalculateRow(section, row) {
@@ -1044,35 +989,7 @@
     }
 
     function calculateRow(section, values) {
-        const number = key => values[key] === "" ? 0 : Number(values[key]);
-        switch (section.id) {
-            case "iluminacion": {
-                const totalLamparas = number("cantidadLuminarios") * number("lamparasPorLuminario");
-                const potenciaTotalW = totalLamparas * number("potenciaLamparaW");
-                const horasSemana = number("horasSemanaLaboral") + number("horasFinSemana");
-                return { totalLamparas, potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-            }
-            case "computo": {
-                const potenciaTotalW = number("cantidad") * number("potenciaW");
-                const horasSemana = number("horasSemanaLaboral") + number("horasFinSemana");
-                return { potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-            }
-            case "fuerza": {
-                const potenciaTotalW = number("potenciaW") * number("cantidad");
-                const horasSemana = number("horasSemanaLaboral") + number("horasFinSemana");
-                return { potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-            }
-            case "aire_ac": {
-                const potenciaTotalW = number("cantidad") * number("potenciaW");
-                const horasSemana = number("horasSemanaLaboral") + number("horasFinSemana");
-                return { potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-            }
-            default: {
-                const potenciaTotalW = number("cantidad") * number("potenciaW");
-                const horasSemana = number("horasSemanaLaboral") + number("horasFinSemana");
-                return { potenciaTotalW, horasSemana, consumoAnualKwh: potenciaTotalW * horasSemana * 52 / 1000 };
-            }
-        }
+        return window.AEEHCensusCalculations.calculateRow(section.id, values);
     }
 
     function recalculateRow(section, row) {
