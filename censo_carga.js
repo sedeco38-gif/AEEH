@@ -361,15 +361,6 @@
         return Number.isFinite(number) ? number : 0;
     }
 
-    function rowValues(section, rowElement) {
-        const data = {};
-        section.columns.filter(column => column[3] !== "calculated").forEach(column => {
-            const input = rowElement.querySelector(`[data-field="${column[1]}"]`);
-            data[column[1]] = input?.value.trim() || "";
-        });
-        return data;
-    }
-
     function hasCapturedInput(section, data) {
         return INPUT_COLUMNS.get(section.id).some(column => data[column[1]] !== "");
     }
@@ -668,7 +659,6 @@
         normalizedRows.forEach(row => {
             body.appendChild(createDataRow(section, String(row.id), valuesForCensusRow(row), row));
         });
-        updateSection(section, card);
         return card;
     }
 
@@ -729,140 +719,7 @@
         removeButton.setAttribute("aria-label", `Eliminar fila ${rowId} de ${section.sheet}`);
         actionCell.appendChild(removeButton);
         row.appendChild(actionCell);
-        recalculateRow(section, row);
         return row;
-    }
-
-    function currentRowData(section, row) {
-        const values = {};
-        section.columns.forEach(field => {
-            const input = row.querySelector(`[data-field="${field[1]}"]`);
-            values[field[1]] = input?.value.trim() || "";
-        });
-        return values;
-    }
-
-    function calculateRow(section, values) {
-        return window.AEEHCensusCalculations.calculateRow(section.id, values);
-    }
-
-    function recalculateRow(section, row) {
-        const result = calculateRow(section, currentRowData(section, row));
-        section.columns.filter(field => field[3] === "calculated").forEach(field => {
-            const input = row.querySelector(`[data-field="${field[1]}"]`);
-            const value = result[field[1]];
-            if (input) input.value = Number.isFinite(value) ? String(Number(value.toFixed(6))) : "0";
-        });
-    }
-
-    function rowHasInput(section, row) {
-        const values = currentRowData(section, row);
-        return INPUT_COLUMNS.get(section.id).some(field => values[field[1]] !== "");
-    }
-
-    function rowOutputs(section, row) {
-        return calculateRow(section, currentRowData(section, row));
-    }
-
-    function sectionTotals(section, card) {
-        const allRows = Array.from(card.querySelectorAll("tbody tr[data-censo-row]"));
-        const populated = allRows.filter(row => rowHasInput(section, row));
-        const totals = { records: populated.length, quantity: 0, lamps: 0, power: 0, annual: 0 };
-        populated.forEach(row => {
-            const data = currentRowData(section, row);
-            const values = rowOutputs(section, row);
-            totals.quantity += numericValue(data[section.quantityKey]);
-            totals.lamps += numericValue(values.totalLamparas);
-            totals.power += numericValue(values.potenciaTotalW);
-            totals.annual += numericValue(values.consumoAnualKwh);
-        });
-        return { allRows, populated, totals };
-    }
-
-    function setResultState(section, totals) {
-        const values = {
-            registros: totals.records,
-            cantidad: totals.quantity,
-            lamparas: totals.lamps,
-            potenciaW: totals.power,
-            consumoAnualKwh: totals.annual
-        };
-        Object.entries(values).forEach(([key, value]) => {
-            const field = document.getElementById(`censoResultado_${section.id}_${key}`);
-            if (field) field.value = String(Number(value.toFixed(6)));
-        });
-    }
-
-    function updateTotalsRow(section, card, populated, totals) {
-        const foot = card.querySelector("tfoot");
-        foot.replaceChildren();
-        foot.hidden = populated.length === 0;
-        if (!populated.length) return;
-
-        const row = document.createElement("tr");
-        row.className = "censo-total-row";
-        section.columns.forEach((field, index) => {
-            const cell = document.createElement(index === 0 ? "th" : "td");
-            if (index === 0) {
-                cell.scope = "row";
-                cell.textContent = "Totales de sección";
-            } else if (field[1] === section.quantityKey && section.id !== "iluminacion") {
-                cell.textContent = String(Number(totals.quantity.toFixed(2)));
-            } else if (field[1] === "totalLamparas") {
-                cell.textContent = String(Number(totals.lamps.toFixed(2)));
-            } else if (field[1] === section.powerKey) {
-                cell.textContent = String(Number(totals.power.toFixed(2)));
-            } else if (field[1] === section.annualKey) {
-                cell.textContent = String(Number(totals.annual.toFixed(6)));
-            }
-            row.appendChild(cell);
-        });
-        row.appendChild(document.createElement("td"));
-        foot.appendChild(row);
-    }
-
-    function updateResultsCard(section, totals) {
-        const results = document.getElementById("resultadosCenso");
-        const container = document.getElementById("resumenSeccionesCenso");
-        let card = container.querySelector(`[data-result-section="${section.id}"]`);
-        if (!totals.records) {
-            card?.remove();
-            return;
-        }
-        if (!card) {
-            card = document.createElement("article");
-            card.className = "card";
-            card.dataset.resultSection = section.id;
-            const title = document.createElement("h4");
-            title.textContent = section.sheet;
-            card.appendChild(title);
-            const description = document.createElement("p");
-            description.dataset.resultText = "true";
-            card.appendChild(description);
-            container.appendChild(card);
-        }
-        const description = card.querySelector("[data-result-text]");
-        const quantityLabel = section.id === "iluminacion" ? "Lámparas totales" : "Cantidad total";
-        description.textContent = `${totals.records} registro(s) · ${quantityLabel}: ${formatNumber(section.id === "iluminacion" ? totals.lamps : totals.quantity)} · Potencia total: ${formatNumber(totals.power)} W · Consumo anual calculado: ${formatNumber(totals.annual)} kWh/año.`;
-        results.hidden = false;
-    }
-
-    function updateSection(section, card) {
-        const { allRows, populated, totals } = sectionTotals(section, card);
-        allRows.forEach(row => recalculateRow(section, row));
-        const refreshed = sectionTotals(section, card);
-        const state = card.querySelector(`[id="estadoSeccion_${section.id}"]`);
-        if (state) state.textContent = refreshed.populated.length
-            ? `${refreshed.populated.length} registro(s) con datos capturados.`
-            : allRows.length ? "Hay filas vacías; aún no hay información capturada en esta sección." : "Sección sin información capturada.";
-        updateTotalsRow(section, card, refreshed.populated, refreshed.totals);
-        setResultState(section, refreshed.totals);
-        updateResultsCard(section, refreshed.totals);
-        const present = document.getElementById(`censoPresent_${section.id}`);
-        if (present) present.value = "1";
-        const ids = refreshed.allRows.map(row => row.dataset.rowId);
-        const idsField = document.getElementById(`censoRows_${section.id}`);
-        if (idsField) idsField.value = ids.join(",");
     }
 
     function createSection(section, rowIds, dataRows = []) {
@@ -971,7 +828,6 @@
         remove.setAttribute("aria-label", `Eliminar fila ${rowId} de ${section.sheet}`);
         actionCell.appendChild(remove);
         row.appendChild(actionCell);
-        recalculateRow(section, row);
         return row;
     }
 
@@ -1982,10 +1838,6 @@
         return { entries, readBytes, readText };
     }
 
-    function formatNumber(value) {
-        return new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(value);
-    }
-
     async function processFile() {
         const selector = document.getElementById("archivoExcel");
         const status = document.getElementById("estadoCenso");
@@ -2336,7 +2188,6 @@
                 if (!row) return;
                 const section = sectionById.get(row.closest("section[data-section]")?.dataset.section);
                 if (!section) return;
-                recalculateRow(section, row);
                 updateSection(section, row.closest("section[data-section]"));
                 saveActiveCensus();
             });
