@@ -132,5 +132,198 @@
         };
     }
 
-    return Object.freeze({ capturedNumber, validIsoDate, periodForRecord, buildReceiptSeries });
+    function validateActiveServices(count, fields, identities) {
+        const services = [];
+        if (count === 0) return { valid: true, services };
+        const activeByIndex = identities?.activeByIndex;
+        const activeCount = capturedNumber(identities?.activeCount);
+        let valid = Boolean(activeByIndex && typeof activeByIndex === "object" && !Array.isArray(activeByIndex));
+        if (!Number.isInteger(activeCount) || activeCount !== count) valid = false;
+        const seen = new Set();
+
+        for (let index = 1; index <= count; index++) {
+            const serviceId = String(activeByIndex?.[index] ?? "").trim();
+            const fieldId = String(fields["servicioIdentidad_" + index] ?? "").trim();
+            if (!serviceId || !fieldId || fieldId !== serviceId || seen.has(serviceId)) valid = false;
+            if (serviceId) seen.add(serviceId);
+            services.push({ index, serviceId });
+        }
+        return {
+            valid,
+            services: valid ? services : services.map(service => ({ index: service.index, serviceId: "" }))
+        };
+    }
+
+    function summarizePatDiagnosis(input = {}) {
+        const serviceFields = input.services || {};
+        const generalFields = input.general || {};
+        const generationFields = input.generation || {};
+        const countValue = capturedNumber(serviceFields.cantidadMedidores);
+        const serviceCount = Number.isInteger(countValue) && countValue >= 0 ? countValue : null;
+        const annualEnergy = input.annualEnergy;
+        const annual = typeof annualEnergy?.calcularDesdeCampos === "function"
+            ? annualEnergy.calcularDesdeCampos({
+                servicios: serviceFields,
+                superficieConstruida: generalFields.superficieConstruida
+            })
+            : null;
+        const annualIsAvailable = annual?.disponible === true && Number.isFinite(annual.consumoAnual);
+        const serviceDirectory = validateActiveServices(
+            serviceCount ?? 0,
+            serviceFields,
+            input.identities || {}
+        );
+        const annualByIndex = new Map(
+            (Array.isArray(annual?.servicios) ? annual.servicios : [])
+                .map(service => [service.indice, service])
+        );
+        const services = Array.from({ length: serviceCount ?? 0 }, (_, offset) => {
+            const index = offset + 1;
+            const result = annualByIndex.get(index);
+            return {
+                index,
+                serviceId: serviceDirectory.services[offset]?.serviceId || "",
+                type: String(serviceFields["tipoServicio_" + index] || "").trim(),
+                tariff: String(serviceFields["tarifa_" + index] || "").trim(),
+                number: String(serviceFields["servicio_" + index] || "").trim(),
+                annualAvailable: result?.disponible === true && Number.isFinite(result.consumoAnual),
+                annualConsumption: result?.disponible === true && Number.isFinite(result.consumoAnual)
+                    ? result.consumoAnual
+                    : null,
+                annualStart: result?.disponible === true ? result.inicio || null : null,
+                annualEnd: result?.disponible === true ? result.fin || null : null,
+                annualReason: result?.razon || annual?.razon || "No se validó una ventana anual para este servicio."
+            };
+        });
+
+        const censusStore = input.censuses || {};
+        const censusCalculator = input.censusCalculations;
+        const censusCategoryCount = Array.isArray(censusCalculator?.CATEGORIES)
+            ? censusCalculator.CATEGORIES.length
+            : 0;
+        const censusByService = services.map(service => {
+            const census = serviceDirectory.valid && service.serviceId
+                ? censusStore.services?.[service.serviceId] || null
+                : null;
+            const result = census && typeof censusCalculator?.summarizeByCategory === "function"
+                ? censusCalculator.summarizeByCategory(census)
+                : null;
+            const available = result?.distributionAvailable === true &&
+                Array.isArray(result.percentages) &&
+                result.percentages.length === censusCategoryCount &&
+                censusCategoryCount === 8;
+            let reason = "";
+            if (!serviceDirectory.valid) {
+                reason = "Pendiente: no se pudo confirmar la identidad del servicio.";
+            } else if (!census) {
+                reason = "Pendiente de captura o revisión del Censo de Carga.";
+            } else if (!result?.valid) {
+                reason = "Pendiente: el Censo de Carga está incompleto o requiere revisión.";
+            } else if (result.reason === "zero-total") {
+                reason = "No disponible: el consumo estimado total es cero.";
+            } else if (!available) {
+                reason = "Pendiente: la distribución no cumple las condiciones de validación.";
+            }
+            return {
+                serviceIndex: service.index,
+                serviceNumber: service.number,
+                available,
+                reason,
+                categories: available
+                    ? result.percentages.map(category => ({
+                        id: category.id,
+                        name: category.name,
+                        percentage: category.percentage
+                    }))
+                    : []
+            };
+        });
+
+        const billing = {
+            available: false,
+            annualAmount: null,
+            reason: "Pendiente: la validación actual no certifica importes facturados para una ventana anual comparable."
+        };
+
+        const identityById = new Map(serviceDirectory.services.map(service => [service.serviceId, service]));
+        const association = input.generationAssociation || {};
+        const operationMode = String(generationFields.esquemaOperacion || "").trim();
+        const noAssociationModes = ["Sistema Aislado (Off-Grid)", "Planta de Emergencia"];
+        const associationModes = ["Interconectado a la Red (On-Grid)", "Sistema Híbrido"];
+        let generationAssociation = { status: "pending", service: null };
+        if (noAssociationModes.includes(operationMode)) {
+            generationAssociation = { status: "not-required", service: null };
+        } else if (associationModes.includes(operationMode) &&
+            serviceDirectory.valid && association.requiereRevisionIdentidad !== true) {
+            const serviceId = String(association.serviceId || "").trim();
+            const historicalIndexValue = capturedNumber(generationFields.servicioGeneracion);
+            const historicalIndex = Number.isInteger(historicalIndexValue) ? historicalIndexValue : null;
+            const historicalService = serviceDirectory.services.find(service => service.index === historicalIndex) || null;
+            const hasHistoricalValue = String(generationFields.servicioGeneracion || "").trim() !== "";
+            if (serviceId) {
+                const linkedService = identityById.get(serviceId) || null;
+                const conflict = historicalService && historicalService.serviceId !== serviceId &&
+                    association.resolucionHistorica !== "nueva";
+                generationAssociation = linkedService && !conflict
+                    ? { status: "validated", service: linkedService }
+                    : { status: "pending", service: null };
+            } else if (hasHistoricalValue && serviceCount === 1 && historicalIndex === 1 && historicalService) {
+                generationAssociation = { status: "validated", service: historicalService };
+            }
+        }
+
+        const generationTypeNames = {
+            fotovoltaico: "Fotovoltaico",
+            eolico: "Eólico",
+            cogeneracion: "Cogeneración",
+            emergencia: "Planta de emergencia",
+            otro: "Otro"
+        };
+        const installedCapacity = capturedNumber(generationFields.capacidadInstalada);
+        const generationRegistered = generationFields.tieneGeneracion === "si";
+        const generation = {
+            state: generationRegistered
+                ? "registered"
+                : generationFields.tieneGeneracion === "no"
+                    ? "not-registered"
+                    : "pending",
+            type: generationTypeNames[generationFields.tipoSistema] ||
+                String(generationFields.tipoSistema || "").trim(),
+            otherDescription: String(generationFields.descripcionOtroSistema || "").trim(),
+            installedCapacity: installedCapacity !== null && installedCapacity >= 0 ? installedCapacity : null,
+            association: generationAssociation
+        };
+
+        return {
+            serviceCount,
+            annual: {
+                available: annualIsAvailable,
+                consumption: annualIsAvailable ? annual.consumoAnual : null,
+                start: annualIsAvailable ? annual.inicio : null,
+                end: annualIsAvailable ? annual.fin : null,
+                reason: annual?.razon || "No hay información suficiente para validar una ventana anual."
+            },
+            surfaceConsumption: {
+                available: annualIsAvailable && Number.isFinite(annual.porMetroCuadrado),
+                value: annualIsAvailable && Number.isFinite(annual.porMetroCuadrado)
+                    ? annual.porMetroCuadrado
+                    : null,
+                reason: annualIsAvailable
+                    ? annual.razonMetroCuadrado || "No disponible: falta una superficie construida positiva."
+                    : "No disponible porque el consumo anual no está validado."
+            },
+            billing,
+            services,
+            censusByService,
+            generation
+        };
+    }
+
+    return Object.freeze({
+        capturedNumber,
+        validIsoDate,
+        periodForRecord,
+        buildReceiptSeries,
+        summarizePatDiagnosis
+    });
 });

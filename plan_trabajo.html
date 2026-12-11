@@ -344,6 +344,110 @@
             font-weight: bold;
         }
 
+        .pat-seccion {
+            margin-top: 24px;
+        }
+
+        .pat-seccion h4 {
+            margin: 0 0 12px;
+            color: #701F2F;
+        }
+
+        .pat-indicadores {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 12px;
+        }
+
+        .pat-indicador {
+            min-width: 0;
+            padding: 16px;
+            border-left: 4px solid #701F2F;
+            border-radius: 8px;
+            background: #f7f4f4;
+        }
+
+        .pat-indicador span,
+        .pat-indicador strong,
+        .pat-indicador small {
+            display: block;
+        }
+
+        .pat-indicador span {
+            margin-bottom: 8px;
+            color: #555;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .pat-indicador strong {
+            color: #292929;
+            font-size: 19px;
+            overflow-wrap: anywhere;
+        }
+
+        .pat-indicador small,
+        .pat-nota {
+            margin-top: 7px;
+            color: #666;
+            font-size: 12px;
+            line-height: 1.45;
+        }
+
+        .pat-pendiente {
+            color: #765000;
+        }
+
+        .pat-tabla-contenedor {
+            overflow-x: auto;
+        }
+
+        .pat-censo-servicio {
+            margin-top: 14px;
+            padding: 14px;
+            border: 1px solid #e3d9db;
+            border-radius: 8px;
+            background: #fff;
+        }
+
+        .pat-censo-servicio h5 {
+            margin-bottom: 8px;
+            color: #333;
+        }
+
+        .pat-categorias {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 6px 18px;
+            margin: 0;
+            padding-left: 20px;
+            font-size: 13px;
+        }
+
+        .pat-datos-generacion {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 12px;
+            margin: 0;
+        }
+
+        .pat-datos-generacion div {
+            padding: 12px;
+            border-radius: 8px;
+            background: #f7f4f4;
+        }
+
+        .pat-datos-generacion dt {
+            color: #555;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .pat-datos-generacion dd {
+            margin: 5px 0 0;
+            overflow-wrap: anywhere;
+        }
+
         /* RESPONSIVO */
 
         @media(max-width:900px) {
@@ -390,6 +494,9 @@
     <script src="app_services.js"></script>
     <script src="app_state.js" defer></script>
     <script src="app_header.js" defer></script>
+    <script src="consumo_anual.js" defer></script>
+    <script src="censo_calculos.js" defer></script>
+    <script src="linea_base_datos.js" defer></script>
 </head>
 <meta charset="UTF-8">
 
@@ -437,35 +544,44 @@
 
             <div class="formulario">
 
-                <!-- DATOS GENERALES -->
+                <!-- RESUMEN DEL DIAGNÓSTICO ENERGÉTICO -->
 
                 <div class="card">
 
-                    <h3>Información del Plan Anual de Trabajo</h3>
+                    <h3>Información del PAT: resumen del diagnóstico energético</h3>
 
-                    <div class="grid">
+                    <section class="pat-seccion" aria-labelledby="patResultadosTitulo">
+                        <h4 id="patResultadosTitulo">Resultados del diagnóstico energético</h4>
+                        <div id="patIndicadores" class="pat-indicadores" aria-live="polite"></div>
+                        <div id="patDistribucionesCenso"></div>
+                    </section>
 
-                        <div class="campo">
-                            <label>Dependencia</label>
-                            <input id="planDependencia" type="text" readonly class="readonly">
+                    <section class="pat-seccion" aria-labelledby="patServiciosTitulo">
+                        <h4 id="patServiciosTitulo">Resumen de servicios eléctricos</h4>
+                        <p id="patConteoServicios" class="pat-nota"></p>
+                        <div id="patMensajeServicios" class="pat-nota"></div>
+                        <div class="pat-tabla-contenedor">
+                            <table id="patTablaServicios" class="tabla-plan" hidden>
+                                <thead>
+                                    <tr>
+                                        <th>Servicio</th>
+                                        <th>Tipo</th>
+                                        <th>Tarifa</th>
+                                        <th>Número CFE</th>
+                                        <th>Consumo anual validado</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
                         </div>
+                    </section>
 
-                        <div class="campo">
-                            <label>Ejercicio Fiscal</label>
-                            <input id="planEjercicio" type="text" value="Sin información capturada" readonly class="readonly">
-                        </div>
-
-                        <div class="campo">
-                            <label>Inmueble</label>
-                            <input id="planInmueble" type="text" readonly class="readonly">
-                        </div>
-
-                        <div class="campo">
-                            <label>Estado del Plan</label>
-                            <input id="planEstado" type="text" value="Sin estado de revisión capturado" readonly class="readonly">
-                        </div>
-
-                    </div>
+                    <section class="pat-seccion" aria-labelledby="patGeneracionTitulo">
+                        <h4 id="patGeneracionTitulo">Sistema de generación</h4>
+                        <p id="patMensajeGeneracion" class="pat-nota"></p>
+                        <dl id="patDatosGeneracion" class="pat-datos-generacion"></dl>
+                        <p id="patNotaGeneracion" class="pat-nota"></p>
+                    </section>
 
                 </div>
 
@@ -678,11 +794,179 @@
 
         }
 
-        document.addEventListener("DOMContentLoaded", function () {
-            const datos = window.AEEHState?.getModuleFields("datos_generales.html") || {};
-            document.getElementById("planDependencia").value = datos.dependencia || "Sin información capturada";
-            document.getElementById("planInmueble").value = datos.dependencia || "Sin información capturada";
-        });
+        function crearElementoPat(tag, className, text) {
+            const element = document.createElement(tag);
+            if (className) element.className = className;
+            if (text !== undefined && text !== null) element.textContent = String(text);
+            return element;
+        }
+
+        function formatearNumeroPat(value) {
+            return new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(value);
+        }
+
+        function agregarIndicadorPat(container, label, value, detail, pending) {
+            const card = crearElementoPat("article", "pat-indicador");
+            card.appendChild(crearElementoPat("span", "", label));
+            card.appendChild(crearElementoPat("strong", pending ? "pat-pendiente" : "", value));
+            if (detail) card.appendChild(crearElementoPat("small", pending ? "pat-pendiente" : "", detail));
+            container.appendChild(card);
+        }
+
+        function agregarDatoGeneracionPat(container, label, value) {
+            const item = document.createElement("div");
+            item.appendChild(crearElementoPat("dt", "", label));
+            item.appendChild(crearElementoPat("dd", "", value));
+            container.appendChild(item);
+        }
+
+        function renderizarDiagnosticoPat() {
+            const estado = window.AEEHState;
+            const servicios = estado?.getModuleFields("servicios_electricos.html") || {};
+            const diagnosis = window.AEEHLineBaseData?.summarizePatDiagnosis({
+                services: servicios,
+                general: estado?.getModuleFields("datos_generales.html") || {},
+                generation: estado?.getModuleFields("sistema_generacion.html") || {},
+                identities: estado?.getModuleData("servicios_electricos.html", "identidadesServicios") || {},
+                generationAssociation: estado?.getModuleData("servicios_electricos.html", "asociacionGeneracion") || {},
+                censuses: estado?.getModuleData("censo_carga.html", "censosPorServicio") || {},
+                annualEnergy: window.AEEHAnnualEnergy,
+                censusCalculations: window.AEEHCensusCalculations
+            });
+            const indicators = document.getElementById("patIndicadores");
+            if (!diagnosis || !indicators) return;
+            indicators.replaceChildren();
+
+            const annualText = diagnosis.annual.available
+                ? formatearNumeroPat(diagnosis.annual.consumption) + " kWh/año"
+                : "No disponible";
+            const annualWindow = diagnosis.annual.available && window.AEEHAnnualEnergy?.formatearFecha
+                ? "Ventana validada: " + window.AEEHAnnualEnergy.formatearFecha(diagnosis.annual.start) +
+                    " – " + window.AEEHAnnualEnergy.formatearFecha(diagnosis.annual.end)
+                : diagnosis.annual.reason;
+            agregarIndicadorPat(indicators, "Consumo eléctrico anual", annualText, annualWindow, !diagnosis.annual.available);
+            agregarIndicadorPat(
+                indicators,
+                "Facturación eléctrica anual",
+                "No disponible",
+                diagnosis.billing.reason,
+                true
+            );
+            agregarIndicadorPat(
+                indicators,
+                "Consumo por superficie construida",
+                diagnosis.surfaceConsumption.available
+                    ? formatearNumeroPat(diagnosis.surfaceConsumption.value) + " kWh/m²/año"
+                    : "No disponible",
+                diagnosis.surfaceConsumption.available
+                    ? "Calculado con consumo anual y superficie positiva."
+                    : diagnosis.surfaceConsumption.reason,
+                !diagnosis.surfaceConsumption.available
+            );
+
+            const censusContainer = document.getElementById("patDistribucionesCenso");
+            censusContainer.replaceChildren();
+            censusContainer.appendChild(crearElementoPat("h5", "pat-seccion", "Distribución del Censo de Carga"));
+            if (!diagnosis.censusByService.length) {
+                const censusMessage = diagnosis.serviceCount === 0
+                    ? "No hay servicios registrados para consultar el Censo."
+                    : "Pendiente: revise la cantidad de servicios antes de consultar el Censo.";
+                censusContainer.appendChild(crearElementoPat("p", "pat-nota pat-pendiente", censusMessage));
+            }
+            diagnosis.censusByService.forEach(census => {
+                const block = crearElementoPat("div", "pat-censo-servicio");
+                const service = diagnosis.services.find(item => item.index === census.serviceIndex);
+                const title = "Servicio " + census.serviceIndex +
+                    (service?.number ? " · CFE " + service.number : "");
+                block.appendChild(crearElementoPat("h5", "", title));
+                if (census.available) {
+                    const list = crearElementoPat("ul", "pat-categorias");
+                    census.categories.forEach(category => {
+                        list.appendChild(crearElementoPat(
+                            "li",
+                            "",
+                            category.name + ": " + formatearNumeroPat(category.percentage) + "%"
+                        ));
+                    });
+                    block.appendChild(list);
+                } else {
+                    block.appendChild(crearElementoPat("p", "pat-nota pat-pendiente", census.reason));
+                }
+                censusContainer.appendChild(block);
+            });
+
+            const countLabel = diagnosis.serviceCount === null
+                ? "Número de servicios eléctricos: no disponible; revise la captura del módulo de Servicios Eléctricos."
+                : "Servicios eléctricos registrados: " + diagnosis.serviceCount + ".";
+            document.getElementById("patConteoServicios").textContent = countLabel;
+            const table = document.getElementById("patTablaServicios");
+            const tableBody = table.querySelector("tbody");
+            tableBody.replaceChildren();
+            table.hidden = diagnosis.services.length === 0;
+            document.getElementById("patMensajeServicios").textContent = diagnosis.services.length
+                ? ""
+                : diagnosis.serviceCount === 0
+                    ? "No hay servicios eléctricos registrados."
+                    : "No hay información suficiente para mostrar los servicios.";
+            diagnosis.services.forEach(service => {
+                const row = document.createElement("tr");
+                const values = [
+                    "Servicio " + service.index,
+                    service.type || "No capturado",
+                    service.tariff || "No capturada",
+                    service.number || "No capturado",
+                    service.annualAvailable
+                        ? formatearNumeroPat(service.annualConsumption) + " kWh/año" +
+                            (service.annualStart && service.annualEnd && window.AEEHAnnualEnergy?.formatearFecha
+                                ? " · " + window.AEEHAnnualEnergy.formatearFecha(service.annualStart) +
+                                    " – " + window.AEEHAnnualEnergy.formatearFecha(service.annualEnd)
+                                : "")
+                        : "No disponible: " + service.annualReason
+                ];
+                values.forEach(value => row.appendChild(crearElementoPat("td", "", value)));
+                tableBody.appendChild(row);
+            });
+
+            const generationMessage = document.getElementById("patMensajeGeneracion");
+            const generationData = document.getElementById("patDatosGeneracion");
+            const generationNote = document.getElementById("patNotaGeneracion");
+            generationData.replaceChildren();
+            generationNote.textContent = "";
+            if (diagnosis.generation.state === "not-registered") {
+                generationMessage.textContent = "El inmueble no cuenta con generación propia registrada.";
+                generationMessage.className = "pat-nota";
+            } else if (diagnosis.generation.state === "pending") {
+                generationMessage.textContent = "Pendiente de información sobre generación propia.";
+                generationMessage.className = "pat-nota pat-pendiente";
+            } else {
+                generationMessage.textContent = "";
+                agregarDatoGeneracionPat(
+                    generationData,
+                    "Tipo de sistema",
+                    diagnosis.generation.type || "Pendiente de captura"
+                );
+                if (diagnosis.generation.type === "Otro" && diagnosis.generation.otherDescription) {
+                    agregarDatoGeneracionPat(generationData, "Descripción", diagnosis.generation.otherDescription);
+                }
+                agregarDatoGeneracionPat(
+                    generationData,
+                    "Capacidad instalada",
+                    diagnosis.generation.installedCapacity === null
+                        ? "Pendiente de información"
+                        : formatearNumeroPat(diagnosis.generation.installedCapacity) + " kW"
+                );
+                const linkedService = diagnosis.generation.association.service;
+                const associationText = diagnosis.generation.association.status === "validated" && linkedService
+                    ? "Servicio " + linkedService.index + (linkedService.number ? " · CFE " + linkedService.number : "")
+                    : diagnosis.generation.association.status === "not-required"
+                        ? "No requerida para la modalidad registrada."
+                        : "No disponible: no se confirmó una asociación vigente con un servicio.";
+                agregarDatoGeneracionPat(generationData, "Servicio eléctrico asociado", associationText);
+                generationNote.textContent = "No se infiere generación en kWh ni se descuenta capacidad del consumo de CFE.";
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", renderizarDiagnosticoPat);
 
         const nombre =
             window.AEEHSecurity?.getCurrentIdentity()?.displayName || "";
